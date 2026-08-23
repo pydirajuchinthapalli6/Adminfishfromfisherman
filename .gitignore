@@ -26,8 +26,7 @@ yarn-error.log*
 .env
 .env*.local
 .env.*
-.env.production
-.env.example
+!.env.example
 
 # typescript
 *.tsbuildinfo
