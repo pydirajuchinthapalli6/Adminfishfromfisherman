@@ -45,6 +45,45 @@ export default function DeliveryMatrix({
   const [addFee, setAddFee] = useState<number>(50);
   const [submittingAdd, setSubmittingAdd] = useState(false);
 
+  // Quick Add Area inline form state
+  const [quickName, setQuickName] = useState("");
+  const [quickDistance, setQuickDistance] = useState<number | "">(5);
+  const [quickFee, setQuickFee] = useState<number>(50);
+  const [submittingQuick, setSubmittingQuick] = useState(false);
+  const [quickSuccessMsg, setQuickSuccessMsg] = useState("");
+
+  const handleQuickDistanceChange = (distVal: number | "") => {
+    setQuickDistance(distVal);
+    if (distVal !== "") {
+      setQuickFee(Math.round(distVal * perKmFee));
+    } else {
+      setQuickFee(0);
+    }
+  };
+
+  const handleQuickAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickName.trim() || quickDistance === "" || Number(quickDistance) < 0) return;
+    setSubmittingQuick(true);
+    try {
+      const distNum = Number(quickDistance);
+      const feeNum = Math.round(distNum * perKmFee);
+      await onAddZone({
+        name: quickName.trim(),
+        distanceKm: distNum,
+        fee: feeNum,
+        perKmRate: perKmFee,
+      });
+      setQuickSuccessMsg(`Successfully added area "${quickName.trim()}" (${distNum} KM, ₹${feeNum})!`);
+      setQuickName("");
+      setQuickDistance(5);
+      setQuickFee(Math.round(5 * perKmFee));
+      setTimeout(() => setQuickSuccessMsg(""), 4000);
+    } finally {
+      setSubmittingQuick(false);
+    }
+  };
+
   // Edit Area Modal State
   const [editingZone, setEditingZone] = useState<DeliveryArea | null>(null);
   const [editName, setEditName] = useState("");
@@ -551,6 +590,107 @@ export default function DeliveryMatrix({
             </button>
           </div>
         </form>
+      </div>
+
+      {/* ROW 3: Quick Add New Delivery Area & Distance Card */}
+      <div className="glass-card" style={{ marginBottom: "1.75rem", background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "18px", padding: "1.35rem", boxShadow: "0 10px 25px rgba(2, 132, 199, 0.08)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
+          <div>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 900, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <MapPin size={22} className="text-blue-600" />
+              Add New Delivery Area &amp; Distance
+            </h3>
+            <p style={{ fontSize: "0.84rem", color: "#64748b", margin: 0 }}>
+              Enter area / landmark name and driving distance in KM to dynamically calculate delivery fee and expand coverage.
+            </p>
+          </div>
+          {quickSuccessMsg && (
+            <div style={{ background: "#ecfdf5", color: "#047857", padding: "0.4rem 0.85rem", borderRadius: "10px", fontSize: "0.85rem", fontWeight: 800, border: "1px solid #a7f3d0", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <Check size={16} /> {quickSuccessMsg}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleQuickAddSubmit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", alignItems: "end" }}>
+          <div>
+            <label style={{ fontSize: "0.82rem", fontWeight: 800, color: "#334155", marginBottom: "0.35rem", display: "block" }}>
+              Delivery Area / Landmark Name *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Tagarapuvalasa, Steel Plant, Gajuwaka"
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+              className="input-control"
+              style={{ fontSize: "0.95rem", fontWeight: 700 }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: "0.82rem", fontWeight: 800, color: "#334155", marginBottom: "0.35rem", display: "block" }}>
+              Distance from Jaalari Peta (KM) *
+            </label>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                required
+                placeholder="Distance in KM"
+                value={quickDistance}
+                onChange={(e) => handleQuickDistanceChange(e.target.value === "" ? "" : parseFloat(e.target.value))}
+                className="input-control"
+                style={{ fontSize: "0.95rem", fontWeight: 800 }}
+              />
+              <span style={{ fontWeight: 800, color: "#0284c7", background: "#e0f2fe", padding: "0.5rem 0.75rem", borderRadius: "10px", fontSize: "0.85rem" }}>
+                KM
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: "0.82rem", fontWeight: 800, color: "#334155", marginBottom: "0.35rem", display: "block" }}>
+              Auto-Calculated Delivery Fee
+            </label>
+            <div style={{ background: "#f8fafc", padding: "0.55rem 0.85rem", borderRadius: "10px", border: "1px solid #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>
+                {quickDistance !== "" ? `${quickDistance} KM × ₹${perKmFee}` : "Enter distance"}
+              </span>
+              <span style={{ fontSize: "1.1rem", fontWeight: 900, color: "#0284c7" }}>
+                {formatINRRaw(quickFee)}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="submit"
+              disabled={submittingQuick || !quickName.trim()}
+              className="btn-primary"
+              style={{
+                width: "100%",
+                background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                padding: "0.65rem 1rem",
+                fontWeight: 800,
+                fontSize: "0.92rem",
+                boxShadow: "0 4px 12px rgba(2, 132, 199, 0.25)",
+              }}
+            >
+              <Plus size={18} /> {submittingQuick ? "Adding Area..." : "Save & Add Delivery Area"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Delivery Zone Table Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.85rem", flexWrap: "wrap", gap: "0.5rem" }}>
+        <h3 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#ffffff", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          Active Delivery Zones ({deliveryAreas.length} Total Areas)
+        </h3>
+        <span style={{ fontSize: "0.82rem", color: "rgba(255,255,255,0.85)", fontWeight: 600 }}>
+          Sorted automatically by driving distance from origin depot
+        </span>
       </div>
 
       {/* Delivery Zone Table */}

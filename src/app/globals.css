@@ -1236,5 +1236,148 @@ input:checked + .toggle-slider:before {
   border: 1px solid rgba(0, 210, 255, 0.3) !important;
 }
 
+/* ============================================================
+   RESPONSIVE MEDIA QUERIES FOR ALL SCREEN SIZES
+   ============================================================ */
+
+/* Tablet & Mobile Screens (max-width: 1024px) */
+@media (max-width: 1024px) {
+  .admin-header-inner {
+    height: auto;
+    padding: 0.85rem 1.25rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .admin-logo-group {
+    justify-content: center;
+    margin-right: 0;
+  }
+
+  .admin-logo-title {
+    font-size: 1.15rem;
+  }
+
+  .admin-nav-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    padding: 0.35rem;
+    justify-content: flex-start;
+    gap: 0.35rem;
+  }
+
+  .admin-nav-tabs::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .admin-nav-tabs::-webkit-scrollbar-thumb {
+    background: rgba(0, 210, 255, 0.4);
+    border-radius: 4px;
+  }
+
+  .admin-main {
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .admin-welcome-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+}
+
+/* Mobile Screens (max-width: 768px) */
+@media (max-width: 768px) {
+  .admin-header-inner {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .nav-tab-btn {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .admin-main {
+    padding: 1.25rem 0.75rem 2.5rem;
+  }
+
+  .glass-card, .glass-card-dark {
+    padding: 1.25rem 1rem;
+    border-radius: 16px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .kpi-card {
+    padding: 1rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .kpi-value {
+    font-size: 1.5rem;
+  }
+
+  .admin-table th, .admin-table td {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.82rem;
+  }
+
+  .modal-content, .login-glass-card, .security-glass-modal {
+    padding: 1.5rem 1.1rem;
+    max-width: 95vw;
+    border-radius: 20px;
+  }
+
+  .btn-primary, .btn-secondary {
+    padding: 0.6rem 1.1rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* Small Mobile Screens (max-width: 480px) */
+@media (max-width: 480px) {
+  .admin-logo-title {
+    font-size: 1rem;
+  }
+
+  .admin-logo-frame {
+    width: 36px;
+    height: 36px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-main {
+    padding: 1rem 0.5rem 2rem;
+  }
+
+  .glass-card, .glass-card-dark {
+    padding: 1rem 0.75rem;
+  }
+
+  .admin-table-wrapper {
+    margin: 0 -0.25rem;
+  }
+
+  .modal-overlay, .login-modal-overlay, .security-modal-overlay {
+    padding: 0.75rem;
+  }
+}
+
 
 

@@ -269,6 +269,8 @@ export class D1DataService {
          VALUES (?, ?, ?, ?, ?, ?)`
       ).bind(id, areaData.name, distance, fee, perKmRate, isBaseZone ? 1 : 0).run();
 
+      fallbackDb.addDeliveryArea({ name: areaData.name, distanceKm: distance, fee, perKmRate, isBaseZone });
+
       return { id, name: areaData.name, distanceKm: distance, fee, perKmRate, isBaseZone };
     } catch (err) {
       console.error("[D1 Error] addDeliveryArea fallback:", err);
@@ -298,6 +300,8 @@ export class D1DataService {
         `UPDATE delivery_areas SET name = ?, distance_km = ?, fee = ?, per_km_rate = ?, is_base_zone = ? WHERE id = ?`
       ).bind(name, distanceKm, fee, perKmRate, isBaseZone, id).run();
 
+      fallbackDb.updateDeliveryArea(id, updates);
+
       return { id, name, distanceKm, fee, perKmRate, isBaseZone: Boolean(isBaseZone) };
     } catch (err) {
       console.error("[D1 Error] updateDeliveryArea fallback:", err);
@@ -311,6 +315,7 @@ export class D1DataService {
 
     try {
       const res = await d1.prepare(`DELETE FROM delivery_areas WHERE id = ?`).bind(id).run();
+      fallbackDb.deleteDeliveryArea(id);
       return res.success;
     } catch (err) {
       console.error("[D1 Error] deleteDeliveryArea fallback:", err);
