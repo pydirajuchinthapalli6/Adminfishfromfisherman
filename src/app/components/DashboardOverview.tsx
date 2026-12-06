@@ -114,37 +114,35 @@ export default function DashboardOverview({
         <div className="banner-content" style={{ maxWidth: "680px" }}>
           <div className="banner-badge">
             <span className="banner-badge-dot" />
-            LIVE OPERATIONS • JAALARI PETA, VIZAG
+            LIVE OPERATIONS • FISHING HARBOUR, VIZAG
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "0.75rem" }}>
             <div
               style={{
-                width: 58,
-                height: 58,
-                borderRadius: "16px",
-                background: "rgba(255, 255, 255, 0.15)",
-                backdropFilter: "blur(12px)",
-                border: "1px solid rgba(0, 242, 254, 0.4)",
+                width: 48,
+                height: 48,
+                borderRadius: "50%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "8px",
-                boxShadow: "0 0 20px rgba(0, 242, 254, 0.4)",
+                overflow: "hidden",
+                flexShrink: 0,
+                boxShadow: "0 0 16px rgba(255, 213, 79, 0.24)",
               }}
             >
               <Image
-                src="/images/fish.png"
-                alt="Fish From Fisherman Logo"
-                width={46}
-                height={46}
-                style={{ objectFit: "contain" }}
+                src="/images/bella_ciao_circle.png"
+                alt="Bella Ciao SeaFooods Logo"
+                width={48}
+                height={48}
+                style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }}
                 priority
               />
             </div>
             <div>
               <h2 style={{ fontSize: "2.1rem", fontWeight: 900, lineHeight: 1.1 }}>
-                Fisherman Operations Dashboard
+                Bella Ciao SeaFooods Operations
               </h2>
               <p style={{ fontSize: "0.95rem", color: "rgba(255, 255, 255, 0.85)", marginTop: "0.2rem" }}>
                 Monitor live order volume, gross booked sales, and verified delivered revenue.
@@ -474,7 +472,7 @@ export default function DashboardOverview({
           <div className="modal-content" style={{ maxWidth: "860px" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <Image src="/images/fish.png" alt="Fish Logo" width={34} height={34} />
+                <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={32} height={32} style={{ borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />
                 <div>
                   <h3 style={{ fontSize: "1.35rem", fontWeight: 900 }}>
                     {activeModal === "orders"

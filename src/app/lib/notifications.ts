@@ -54,19 +54,19 @@ export function getStatusNotificationMessage(
 
   switch (status) {
     case "accepted":
-      return `*FISH FROM FISHERMAN — ORDER ACCEPTED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been ACCEPTED and is now being prepared for dispatch.\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount} (${order.paymentMethod})\n• *Delivery Address:* ${order.deliveryAddress}\n\nThank you for ordering with Fish From Fisherman!`;
+      return `*BELLA CIAO SEAFOOODS — ORDER ACCEPTED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been ACCEPTED and is now being prepared for dispatch.\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount} (${order.paymentMethod})\n• *Delivery Address:* ${order.deliveryAddress}\n\nThank you for ordering with Bella Ciao SeaFooods!`;
 
     case "out_for_delivery":
-      return `*FISH FROM FISHERMAN — OUT FOR DELIVERY*\n\nHello ${order.customerName},\n\nYour order #${order.id} is OUT FOR DELIVERY and on its way to your location.\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount} (${order.paymentMethod})\n• *Delivery Address:* ${order.deliveryAddress}\n\nPlease ensure someone is available at the delivery address.`;
+      return `*BELLA CIAO SEAFOOODS — OUT FOR DELIVERY*\n\nHello ${order.customerName},\n\nYour order #${order.id} is OUT FOR DELIVERY and on its way to your location.\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount} (${order.paymentMethod})\n• *Delivery Address:* ${order.deliveryAddress}\n\nPlease ensure someone is available at the delivery address.`;
 
     case "delivered":
-      return `*FISH FROM FISHERMAN — ORDER DELIVERED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been DELIVERED successfully!\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount}\n• *Delivery Address:* ${order.deliveryAddress}\n\nThank you for choosing Fish From Fisherman!`;
+      return `*BELLA CIAO SEAFOOODS — ORDER DELIVERED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been DELIVERED successfully!\n\n• *Order ID:* #${order.id}\n• *Total Amount:* ${formattedAmount}\n• *Delivery Address:* ${order.deliveryAddress}\n\nThank you for choosing Bella Ciao SeaFooods!`;
 
     case "cancelled":
-      return `*FISH FROM FISHERMAN — ORDER CANCELLED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been CANCELLED.\n${customNote ? `Reason / Note: ${customNote}` : 'If you have any questions, please contact our support team.'}\n\n• *Order ID:* #${order.id}`;
+      return `*BELLA CIAO SEAFOOODS — ORDER CANCELLED*\n\nHello ${order.customerName},\n\nYour order #${order.id} has been CANCELLED.\n${customNote ? `Reason / Note: ${customNote}` : 'If you have any questions, please contact our support team.'}\n\n• *Order ID:* #${order.id}`;
 
     default:
-      return `*FISH FROM FISHERMAN — ORDER UPDATE*\n\nHello ${order.customerName},\n\nYour order #${order.id} status has been updated to: ${status.toUpperCase().replace(/_/g, " ")}.`;
+      return `*BELLA CIAO SEAFOOODS — ORDER UPDATE*\n\nHello ${order.customerName},\n\nYour order #${order.id} status has been updated to: ${status.toUpperCase().replace(/_/g, " ")}.`;
   }
 }
 
@@ -89,11 +89,11 @@ export function generateFullPinToPinWhatsAppText(
   const icePrice = config?.packagingIceFeePerSlab ?? 40;
   const normalPrice = config?.packagingNormalFeePerSlab ?? 20;
 
-  let msg = `*FISH FROM FISHERMAN — ORDER DETAILS*\n\n`;
+  let msg = `*BELLA CIAO SEAFOOODS — ORDER DETAILS*\n\n`;
   msg += `*Customer Details:*\n`;
   msg += `• *Name:* ${order.customerName}\n`;
   msg += `• *Phone:* ${order.customerPhone}\n`;
-  msg += `• *Delivery Area:* ${order.deliveryDistanceKm} KM from Jaalari Peta Depot\n`;
+  msg += `• *Delivery Area:* ${order.deliveryDistanceKm} KM from Fishing Harbour Depot\n`;
   msg += `• *Delivery Address:* ${order.deliveryAddress}\n\n`;
   msg += `*Order ID:* #${order.id}\n`;
   msg += `*Status:* ${currentStatus.toUpperCase().replace(/_/g, " ")}\n`;
@@ -133,9 +133,10 @@ export function generateFullPinToPinWhatsAppText(
 
   const itemsTotalINR = Math.round((order.itemsTotal || 0) * USD_TO_INR);
   const deliveryFeeINR = Math.round((order.deliveryFee || 0) * USD_TO_INR);
-  const calculatedGrandTotal = itemsTotalINR + totalProcessingFeeINR + totalPackagingFeeINR + deliveryFeeINR;
+  const rewardDiscountINR = order.rewardApplied ? Math.round(order.rewardDiscountInr || 0) : 0;
+  const calculatedGrandTotal = Math.max(0, itemsTotalINR + totalProcessingFeeINR + totalPackagingFeeINR + deliveryFeeINR - rewardDiscountINR);
   const storedGrandTotal = Math.round((order.grandTotal || 0) * USD_TO_INR);
-  const grandTotalINR = Math.max(calculatedGrandTotal, storedGrandTotal);
+  const grandTotalINR = order.rewardApplied ? storedGrandTotal || calculatedGrandTotal : Math.max(calculatedGrandTotal, storedGrandTotal);
 
   msg += `----------------------------------------\n`;
   msg += `*Bill Summary:*\n`;
@@ -143,6 +144,9 @@ export function generateFullPinToPinWhatsAppText(
   msg += `• *Processing Price:* ${totalProcessingFeeINR === 0 ? "Free (₹0)" : `₹${totalProcessingFeeINR.toLocaleString("en-IN")}`}\n`;
   msg += `• *Packing Price:* ₹${totalPackagingFeeINR.toLocaleString("en-IN")}\n`;
   msg += `• *Delivery Price:* ${deliveryFeeINR === 0 ? "Free" : `₹${deliveryFeeINR.toLocaleString("en-IN")}`}\n`;
+  if (order.rewardApplied) {
+    msg += `• *Loyalty Reward:* ${order.rewardTitle || "Milestone Reward"} (${rewardDiscountINR > 0 ? `-₹${rewardDiscountINR.toLocaleString("en-IN")}` : (order.rewardDetails || "Complimentary Item")})\n`;
+  }
   msg += `• *TOTAL AMOUNT:* *₹${grandTotalINR.toLocaleString("en-IN")}*\n\n`;
   msg += `*Payment Method:* ${order.paymentMethod}\n\n`;
 
@@ -150,6 +154,6 @@ export function generateFullPinToPinWhatsAppText(
     msg += `*Special Instructions:*\n${order.specialInstructions}\n\n`;
   }
 
-  msg += `Thank you for ordering with Fish From Fisherman!`;
+  msg += `Thank you for ordering with Bella Ciao SeaFooods!`;
   return msg;
 }

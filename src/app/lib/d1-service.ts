@@ -1,26 +1,214 @@
 import { getD1Binding, fallbackDb } from './d1';
-import { Product, Order, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, USD_TO_INR } from '../types';
+import { Product, Order, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, USD_TO_INR, UserAccount, RewardConfig } from '../types';
 import { getStatusNotificationMessage } from './notifications';
+import { DEFAULT_REWARD_CONFIG, normalizePhone, hashPassword, verifyPassword, computeRewardForOrder } from './userAuth';
 
 export class D1DataService {
+  private productsSchemaPromise: Promise<void> | null = null;
+  private loyaltySchemaPromise: Promise<void> | null = null;
+
+  private async ensureLoyaltySchema(d1: NonNullable<ReturnType<typeof getD1Binding>>): Promise<void> {
+    if (!this.loyaltySchemaPromise) {
+      this.loyaltySchemaPromise = (async () => {
+        try {
+          await d1.prepare(
+            `CREATE TABLE IF NOT EXISTS users (
+               id TEXT PRIMARY KEY,
+               phone TEXT UNIQUE NOT NULL,
+               password_hash TEXT NOT NULL,
+               name TEXT,
+               address TEXT,
+               order_count INTEGER NOT NULL DEFAULT 0,
+               created_at TEXT NOT NULL,
+               updated_at TEXT NOT NULL
+             )`
+          ).run();
+
+          await d1.prepare(
+            `CREATE TABLE IF NOT EXISTS reward_config (
+               id TEXT PRIMARY KEY DEFAULT 'global',
+               enabled INTEGER NOT NULL DEFAULT 1,
+               order_interval INTEGER NOT NULL DEFAULT 5,
+               title TEXT NOT NULL,
+               description TEXT NOT NULL,
+               discount_type TEXT NOT NULL DEFAULT 'percentage',
+               discount_value REAL NOT NULL DEFAULT 15,
+               reward_item_id TEXT,
+               reward_item_name TEXT,
+               reward_item_quantity TEXT,
+               reward_item_image TEXT,
+               offer_badge TEXT,
+               updated_at TEXT NOT NULL
+             )`
+          ).run();
+
+          const { results: rewardCols } = await d1.prepare(`PRAGMA table_info(reward_config)`).all<{ name: string }>();
+          const existingRewardCols = new Set(rewardCols.map((c) => c.name));
+          const requiredRewardCols: [string, string][] = [
+            ['reward_item_id', 'TEXT'],
+            ['reward_item_name', 'TEXT'],
+            ['reward_item_quantity', 'TEXT'],
+            ['reward_item_image', 'TEXT'],
+          ];
+          for (const [col, colType] of requiredRewardCols) {
+            if (!existingRewardCols.has(col)) {
+              await d1.prepare(`ALTER TABLE reward_config ADD COLUMN ${col} ${colType}`).run();
+            }
+          }
+
+          await d1.prepare(
+            `INSERT OR IGNORE INTO reward_config (id, enabled, order_interval, title, description, discount_type, discount_value, offer_badge, updated_at)
+             VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            DEFAULT_REWARD_CONFIG.enabled ? 1 : 0,
+            DEFAULT_REWARD_CONFIG.orderInterval,
+            DEFAULT_REWARD_CONFIG.title,
+            DEFAULT_REWARD_CONFIG.description,
+            DEFAULT_REWARD_CONFIG.discountType,
+            DEFAULT_REWARD_CONFIG.discountValue,
+            DEFAULT_REWARD_CONFIG.offerBadge || '',
+            new Date().toISOString()
+          ).run();
+
+          const { results: orderCols } = await d1.prepare(`PRAGMA table_info(orders)`).all<{ name: string }>();
+          const existingOrderCols = new Set(orderCols.map((c) => c.name));
+          const requiredOrderCols: [string, string][] = [
+            ['user_id', 'TEXT'],
+            ['user_order_number', 'INTEGER'],
+            ['reward_applied', 'INTEGER NOT NULL DEFAULT 0'],
+            ['reward_title', 'TEXT'],
+            ['reward_details', 'TEXT'],
+            ['reward_discount_inr', 'REAL NOT NULL DEFAULT 0'],
+          ];
+          for (const [col, colType] of requiredOrderCols) {
+            if (!existingOrderCols.has(col)) {
+              await d1.prepare(`ALTER TABLE orders ADD COLUMN ${col} ${colType}`).run();
+            }
+          }
+        } catch (err) {
+          this.loyaltySchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    return this.loyaltySchemaPromise;
+  }
+
+  private async ensureProductsSchema(d1: NonNullable<ReturnType<typeof getD1Binding>>): Promise<void> {
+    if (!this.productsSchemaPromise) {
+      this.productsSchemaPromise = (async () => {
+        try {
+          const { results: cols } = await d1.prepare(`PRAGMA table_info(products)`).all<any>();
+          const existingCols = new Set(cols.map((c: any) => c.name));
+          const requiredCols: [string, string][] = [
+            ['matter', 'TEXT'],
+            ['tag', 'TEXT'],
+            ['video_url', 'TEXT'],
+            ['recipe_json', 'TEXT'],
+          ];
+          for (const [col, colType] of requiredCols) {
+            if (!existingCols.has(col)) {
+              await d1.prepare(`ALTER TABLE products ADD COLUMN ${col} ${colType}`).run();
+            }
+          }
+
+          // Upgrade legacy 5-item seed if D1 has never been populated with the 13-item catalog
+          const { results: rows } = await d1.prepare(`SELECT id, matter, tag FROM products`).all<any>();
+          const needsSeed = rows.length === 0;
+          if (needsSeed) {
+            const seedProducts = fallbackDb.getProducts();
+            for (const sp of seedProducts) {
+              const recipeJson = sp.recipe ? JSON.stringify(sp.recipe) : null;
+              const existing = rows.find((r: any) => r.id === sp.id);
+              if (existing) {
+                await d1.prepare(
+                  `UPDATE products SET description = ?, matter = ?, tag = ?, price_per_kg = ?, is_todays_special = ?, category = ?, image = ?, recipe_json = ?, updated_at = ? WHERE id = ?`
+                ).bind(
+                  sp.description || '',
+                  sp.matter || '',
+                  sp.tag || '',
+                  Number(sp.pricePerKg),
+                  sp.isTodaysSpecial ? 1 : 0,
+                  sp.category || 'marine-fish',
+                  sp.image || '/images/fish.png',
+                  recipeJson,
+                  sp.updatedAt,
+                  sp.id
+                ).run();
+              } else {
+                await d1.prepare(
+                  `INSERT INTO products (id, name, description, matter, tag, price_per_kg, stock_kg, is_in_stock, is_todays_special, category, image, video_url, recipe_json, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ).bind(
+                  sp.id,
+                  sp.name,
+                  sp.description || '',
+                  sp.matter || '',
+                  sp.tag || '',
+                  Number(sp.pricePerKg),
+                  Number(sp.stockKg || 0),
+                  sp.isInStock !== false ? 1 : 0,
+                  sp.isTodaysSpecial ? 1 : 0,
+                  sp.category || 'marine-fish',
+                  sp.image || '/images/fish.png',
+                  sp.videoUrl || '',
+                  recipeJson,
+                  sp.updatedAt
+                ).run();
+              }
+            }
+          }
+        } catch (err) {
+          this.productsSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    return this.productsSchemaPromise;
+  }
+
+  private mapProductRow(p: any): Product {
+    let parsedRecipe = undefined;
+    if (p.recipeJson) {
+      try {
+        parsedRecipe = JSON.parse(p.recipeJson);
+      } catch {
+        parsedRecipe = undefined;
+      }
+    }
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description || '',
+      matter: p.matter || '',
+      tag: p.tag || '',
+      pricePerKg: Number(p.pricePerKg),
+      stockKg: p.stockKg !== undefined ? Number(p.stockKg) : 0,
+      isInStock: Boolean(p.isInStock),
+      isTodaysSpecial: Boolean(p.isTodaysSpecial),
+      category: p.category || 'marine-fish',
+      image: p.image || '/images/fish.png',
+      videoUrl: p.videoUrl || '',
+      recipe: parsedRecipe,
+      updatedAt: p.updatedAt,
+    };
+  }
+
   // --- PRODUCTS ---
   async getProducts(): Promise<Product[]> {
     const d1 = getD1Binding();
     if (!d1) return fallbackDb.getProducts();
 
     try {
+      await this.ensureProductsSchema(d1);
       const { results } = await d1.prepare(
-        `SELECT id, name, description, price_per_kg as pricePerKg, stock_kg as stockKg, 
+        `SELECT id, name, description, matter, tag, price_per_kg as pricePerKg, stock_kg as stockKg, 
                 is_in_stock as isInStock, is_todays_special as isTodaysSpecial, 
-                category, image, updated_at as updatedAt 
+                category, image, video_url as videoUrl, recipe_json as recipeJson, updated_at as updatedAt 
          FROM products ORDER BY name ASC`
       ).all<any>();
 
-      return results.map(p => ({
-        ...p,
-        isInStock: Boolean(p.isInStock),
-        isTodaysSpecial: Boolean(p.isTodaysSpecial)
-      }));
+      return results.map(p => this.mapProductRow(p));
     } catch (err) {
       console.error("[D1 Error] getProducts fallback:", err);
       return fallbackDb.getProducts();
@@ -32,26 +220,28 @@ export class D1DataService {
     if (!d1) return fallbackDb.addProduct(newProduct);
 
     try {
+      await this.ensureProductsSchema(d1);
       const id = `prod-${Date.now().toString(36)}`;
       const updatedAt = new Date().toISOString();
-
-      if (newProduct.isTodaysSpecial) {
-        await d1.prepare(`UPDATE products SET is_todays_special = 0`).run();
-      }
+      const recipeJson = newProduct.recipe ? JSON.stringify(newProduct.recipe) : null;
 
       await d1.prepare(
-        `INSERT INTO products (id, name, description, price_per_kg, stock_kg, is_in_stock, is_todays_special, category, image, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO products (id, name, description, matter, tag, price_per_kg, stock_kg, is_in_stock, is_todays_special, category, image, video_url, recipe_json, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id,
         newProduct.name,
         newProduct.description || '',
+        newProduct.matter || '',
+        newProduct.tag || '',
         Number(newProduct.pricePerKg),
         Number(newProduct.stockKg || 0),
         newProduct.isInStock !== false ? 1 : 0,
         newProduct.isTodaysSpecial ? 1 : 0,
-        newProduct.category || 'fish',
+        newProduct.category || 'marine-fish',
         newProduct.image || '/images/fish.png',
+        newProduct.videoUrl || '',
+        recipeJson,
         updatedAt
       ).run();
 
@@ -67,36 +257,38 @@ export class D1DataService {
     if (!d1) return fallbackDb.updateProduct(id, updates);
 
     try {
-      const current = await d1.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<any>();
-      if (!current) return undefined;
-
+      await this.ensureProductsSchema(d1);
       const updatedAt = new Date().toISOString();
-      if (updates.isTodaysSpecial) {
-        await d1.prepare(`UPDATE products SET is_todays_special = 0`).run();
-      }
 
-      const updated = {
-        name: updates.name !== undefined ? updates.name : current.name,
-        description: updates.description !== undefined ? updates.description : current.description,
-        pricePerKg: updates.pricePerKg !== undefined ? Number(updates.pricePerKg) : current.price_per_kg,
-        stockKg: updates.stockKg !== undefined ? Number(updates.stockKg) : current.stock_kg,
-        isInStock: updates.isInStock !== undefined ? (updates.isInStock ? 1 : 0) : current.is_in_stock,
-        isTodaysSpecial: updates.isTodaysSpecial !== undefined ? (updates.isTodaysSpecial ? 1 : 0) : current.is_todays_special,
-        category: updates.category !== undefined ? updates.category : current.category,
-        image: updates.image !== undefined ? updates.image : current.image,
-      };
+      const setClauses: string[] = [];
+      const params: any[] = [];
 
-      await d1.prepare(
-        `UPDATE products SET name = ?, description = ?, price_per_kg = ?, stock_kg = ?, is_in_stock = ?, is_todays_special = ?, category = ?, image = ?, updated_at = ? WHERE id = ?`
-      ).bind(updated.name, updated.description, updated.pricePerKg, updated.stockKg, updated.isInStock, updated.isTodaysSpecial, updated.category, updated.image, updatedAt, id).run();
+      if (updates.name !== undefined) { setClauses.push('name = ?'); params.push(updates.name); }
+      if (updates.description !== undefined) { setClauses.push('description = ?'); params.push(updates.description); }
+      if (updates.matter !== undefined) { setClauses.push('matter = ?'); params.push(updates.matter); }
+      if (updates.tag !== undefined) { setClauses.push('tag = ?'); params.push(updates.tag); }
+      if (updates.pricePerKg !== undefined) { setClauses.push('price_per_kg = ?'); params.push(Number(updates.pricePerKg)); }
+      if (updates.stockKg !== undefined) { setClauses.push('stock_kg = ?'); params.push(Number(updates.stockKg)); }
+      if (updates.isInStock !== undefined) { setClauses.push('is_in_stock = ?'); params.push(updates.isInStock ? 1 : 0); }
+      if (updates.isTodaysSpecial !== undefined) { setClauses.push('is_todays_special = ?'); params.push(updates.isTodaysSpecial ? 1 : 0); }
+      if (updates.category !== undefined) { setClauses.push('category = ?'); params.push(updates.category); }
+      if (updates.image !== undefined) { setClauses.push('image = ?'); params.push(updates.image); }
+      if (updates.videoUrl !== undefined) { setClauses.push('video_url = ?'); params.push(updates.videoUrl); }
+      if (updates.recipe !== undefined) { setClauses.push('recipe_json = ?'); params.push(updates.recipe ? JSON.stringify(updates.recipe) : null); }
 
-      return {
-        id,
-        ...updated,
-        isInStock: Boolean(updated.isInStock),
-        isTodaysSpecial: Boolean(updated.isTodaysSpecial),
-        updatedAt
-      };
+      setClauses.push('updated_at = ?');
+      params.push(updatedAt);
+      params.push(id);
+
+      const updatedRow = await d1.prepare(
+        `UPDATE products SET ${setClauses.join(', ')} WHERE id = ?
+         RETURNING id, name, description, matter, tag, price_per_kg as pricePerKg, stock_kg as stockKg,
+                   is_in_stock as isInStock, is_todays_special as isTodaysSpecial,
+                   category, image, video_url as videoUrl, recipe_json as recipeJson, updated_at as updatedAt`
+      ).bind(...params).first<any>();
+
+      if (!updatedRow) return undefined;
+      return this.mapProductRow(updatedRow);
     } catch (err) {
       console.error("[D1 Error] updateProduct fallback:", err);
       return fallbackDb.updateProduct(id, updates);
@@ -122,18 +314,23 @@ export class D1DataService {
     if (!d1) return fallbackDb.getOrders();
 
     try {
+      await this.ensureLoyaltySchema(d1);
       const { results } = await d1.prepare(
         `SELECT id, customer_name as customerName, customer_phone as customerPhone,
                 items_json as itemsJson, items_total as itemsTotal, delivery_distance_km as deliveryDistanceKm,
                 delivery_fee as deliveryFee, grand_total as grandTotal, status, delivery_address as deliveryAddress,
                 payment_method as paymentMethod, special_instructions as specialInstructions,
                 fulfillment_tier as fulfillmentTier, scheduled_delivery_time as scheduledDeliveryTime,
+                user_id as userId, user_order_number as userOrderNumber,
+                reward_applied as rewardApplied, reward_title as rewardTitle,
+                reward_details as rewardDetails, reward_discount_inr as rewardDiscountInr,
                 created_at as createdAt, updated_at as updatedAt
          FROM orders ORDER BY created_at DESC`
       ).all<any>();
 
       return results.map(row => ({
         ...row,
+        rewardApplied: Boolean(row.rewardApplied),
         items: JSON.parse(row.itemsJson || '[]'),
         verificationLogs: [],
         notificationLogs: []
@@ -149,14 +346,61 @@ export class D1DataService {
     if (!d1) return fallbackDb.createOrder(orderData);
 
     try {
+      await this.ensureLoyaltySchema(d1);
       const id = orderData.id || `ord-${Date.now().toString(36).slice(-6)}`;
       const now = new Date().toISOString();
       const itemsJson = JSON.stringify(orderData.items || []);
 
+      const normPhone = normalizePhone(orderData.customerPhone || '');
+      let matchedUser: { id: string; order_count: number; name?: string; address?: string } | null = null;
+      if (orderData.userId) {
+        matchedUser = await d1
+          .prepare(`SELECT id, order_count, name, address FROM users WHERE id = ?`)
+          .bind(orderData.userId)
+          .first<{ id: string; order_count: number; name?: string; address?: string }>();
+      }
+      if (!matchedUser && normPhone) {
+        matchedUser = await d1
+          .prepare(`SELECT id, order_count, name, address FROM users WHERE phone = ?`)
+          .bind(normPhone)
+          .first<{ id: string; order_count: number; name?: string; address?: string }>();
+      }
+
+      let userOrderNumber = orderData.userOrderNumber;
+      let rewardApplied = Boolean(orderData.rewardApplied);
+      let rewardTitle = orderData.rewardTitle;
+      let rewardDetails = orderData.rewardDetails;
+      let rewardDiscountInr = orderData.rewardDiscountInr || 0;
+      let finalGrandTotal = orderData.grandTotal || 0;
+
+      if (matchedUser) {
+        const nextCount = (Number(matchedUser.order_count) || 0) + 1;
+        userOrderNumber = nextCount;
+        const cfg = await this.getRewardConfig();
+        const computed = computeRewardForOrder(nextCount, orderData.itemsTotal || 0, cfg);
+        if (!rewardApplied && computed.rewardApplied) {
+          rewardApplied = true;
+          rewardTitle = computed.rewardTitle;
+          rewardDetails = computed.rewardDetails;
+          rewardDiscountInr = computed.rewardDiscountInr;
+          finalGrandTotal = Math.max(0, finalGrandTotal - computed.rewardDiscountUsd);
+        } else if (rewardApplied && !rewardTitle) {
+          rewardTitle = cfg.title;
+          rewardDetails = cfg.description;
+        }
+
+        await d1
+          .prepare(
+            `UPDATE users SET order_count = ?, name = COALESCE(NULLIF(name, ''), ?), address = COALESCE(NULLIF(address, ''), ?), updated_at = ? WHERE id = ?`
+          )
+          .bind(nextCount, orderData.customerName || '', orderData.deliveryAddress || '', now, matchedUser.id)
+          .run();
+      }
+
       await d1.prepare(
         `INSERT INTO orders 
-         (id, customer_name, customer_phone, items_json, items_total, delivery_distance_km, delivery_fee, grand_total, status, delivery_address, payment_method, special_instructions, fulfillment_tier, scheduled_delivery_time, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, customer_name, customer_phone, items_json, items_total, delivery_distance_km, delivery_fee, grand_total, status, delivery_address, payment_method, special_instructions, fulfillment_tier, scheduled_delivery_time, user_id, user_order_number, reward_applied, reward_title, reward_details, reward_discount_inr, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id,
         orderData.customerName || 'Valued Customer',
@@ -165,13 +409,19 @@ export class D1DataService {
         orderData.itemsTotal || 0,
         orderData.deliveryDistanceKm || 0,
         orderData.deliveryFee || 0,
-        orderData.grandTotal || 0,
+        finalGrandTotal,
         orderData.status || 'pending_verification',
         orderData.deliveryAddress || '',
         orderData.paymentMethod || 'Cash on Delivery',
         orderData.specialInstructions || '',
         orderData.fulfillmentTier || 'general_order',
         orderData.scheduledDeliveryTime || now,
+        matchedUser?.id || orderData.userId || null,
+        userOrderNumber ?? null,
+        rewardApplied ? 1 : 0,
+        rewardTitle || null,
+        rewardDetails || null,
+        rewardDiscountInr,
         now,
         now
       ).run();
@@ -184,13 +434,19 @@ export class D1DataService {
         itemsTotal: orderData.itemsTotal || 0,
         deliveryDistanceKm: orderData.deliveryDistanceKm || 0,
         deliveryFee: orderData.deliveryFee || 0,
-        grandTotal: orderData.grandTotal || 0,
+        grandTotal: finalGrandTotal,
         status: orderData.status || 'pending_verification',
         deliveryAddress: orderData.deliveryAddress || '',
         paymentMethod: orderData.paymentMethod || 'Cash on Delivery',
         specialInstructions: orderData.specialInstructions || '',
         fulfillmentTier: orderData.fulfillmentTier || 'general_order',
         scheduledDeliveryTime: orderData.scheduledDeliveryTime || now,
+        userId: matchedUser?.id || orderData.userId,
+        userOrderNumber,
+        rewardApplied,
+        rewardTitle,
+        rewardDetails,
+        rewardDiscountInr,
         verificationLogs: [],
         notificationLogs: [],
         createdAt: now,
@@ -220,6 +476,45 @@ export class D1DataService {
     } catch (err) {
       console.error("[D1 Error] updateOrderStatus fallback:", err);
       return fallbackDb.updateOrderStatus(orderId, status, customNote);
+    }
+  }
+
+  async updateOrderDetails(orderId: string, updates: Partial<Order>): Promise<Order | undefined> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.updateOrderDetails(orderId, updates);
+
+    try {
+      const current = await d1.prepare(`SELECT * FROM orders WHERE id = ?`).bind(orderId).first<any>();
+      if (!current) return undefined;
+
+      const updatedAt = new Date().toISOString();
+      const nextItemsJson = updates.items ? JSON.stringify(updates.items) : current.items_json;
+      const nextItemsTotal = updates.itemsTotal !== undefined ? updates.itemsTotal : current.items_total;
+      const nextDeliveryFee = updates.deliveryFee !== undefined ? updates.deliveryFee : current.delivery_fee;
+      const nextGrandTotal = updates.grandTotal !== undefined ? updates.grandTotal : current.grand_total;
+      const nextAddress = updates.deliveryAddress !== undefined ? updates.deliveryAddress : current.delivery_address;
+      const nextInstructions = updates.specialInstructions !== undefined ? updates.specialInstructions : current.special_instructions;
+      const nextStatus = updates.status !== undefined ? updates.status : current.status;
+
+      await d1.prepare(
+        `UPDATE orders SET items_json = ?, items_total = ?, delivery_fee = ?, grand_total = ?, delivery_address = ?, special_instructions = ?, status = ?, updated_at = ? WHERE id = ?`
+      ).bind(
+        nextItemsJson,
+        nextItemsTotal,
+        nextDeliveryFee,
+        nextGrandTotal,
+        nextAddress,
+        nextInstructions,
+        nextStatus,
+        updatedAt,
+        orderId
+      ).run();
+
+      const orders = await this.getOrders();
+      return orders.find(o => o.id === orderId);
+    } catch (err) {
+      console.error("[D1 Error] updateOrderDetails fallback:", err);
+      return fallbackDb.updateOrderDetails(orderId, updates);
     }
   }
 
@@ -439,6 +734,219 @@ export class D1DataService {
     }
 
     return logEntry;
+  }
+
+  // --- REWARD CONFIGURATION ---
+  async getRewardConfig(): Promise<RewardConfig> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.getRewardConfig();
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const row = await d1
+        .prepare(
+          `SELECT enabled, order_interval as orderInterval, title, description,
+                  discount_type as discountType, discount_value as discountValue,
+                  reward_item_id as rewardItemId, reward_item_name as rewardItemName,
+                  reward_item_quantity as rewardItemQuantity, reward_item_image as rewardItemImage,
+                  offer_badge as offerBadge, updated_at as updatedAt
+           FROM reward_config WHERE id = 'global'`
+        )
+        .first<{
+          enabled: number | boolean;
+          orderInterval: number;
+          title: string;
+          description: string;
+          discountType: RewardConfig['discountType'];
+          discountValue: number;
+          rewardItemId?: string;
+          rewardItemName?: string;
+          rewardItemQuantity?: string;
+          rewardItemImage?: string;
+          offerBadge?: string;
+          updatedAt?: string;
+        }>();
+      if (!row) return fallbackDb.getRewardConfig();
+      return {
+        ...row,
+        enabled: Boolean(row.enabled),
+        rewardItemId: row.rewardItemId || '',
+        rewardItemName: row.rewardItemName || '',
+        rewardItemQuantity: row.rewardItemQuantity || '',
+        rewardItemImage: row.rewardItemImage || '',
+        offerBadge: row.offerBadge || '',
+      };
+    } catch (err) {
+      console.error("[D1 Error] getRewardConfig fallback:", err);
+      return fallbackDb.getRewardConfig();
+    }
+  }
+
+  async updateRewardConfig(updates: Partial<RewardConfig>): Promise<RewardConfig> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.updateRewardConfig(updates);
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const current = await this.getRewardConfig();
+      const updated: RewardConfig = {
+        ...current,
+        ...updates,
+        orderInterval: Math.max(1, Number(updates.orderInterval ?? current.orderInterval) || 5),
+        discountValue: Math.max(0, Number(updates.discountValue ?? current.discountValue) || 0),
+        updatedAt: new Date().toISOString(),
+      };
+      await d1
+        .prepare(
+          `INSERT INTO reward_config (id, enabled, order_interval, title, description, discount_type, discount_value, reward_item_id, reward_item_name, reward_item_quantity, reward_item_image, offer_badge, updated_at)
+           VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             enabled = excluded.enabled,
+             order_interval = excluded.order_interval,
+             title = excluded.title,
+             description = excluded.description,
+             discount_type = excluded.discount_type,
+             discount_value = excluded.discount_value,
+             reward_item_id = excluded.reward_item_id,
+             reward_item_name = excluded.reward_item_name,
+             reward_item_quantity = excluded.reward_item_quantity,
+             reward_item_image = excluded.reward_item_image,
+             offer_badge = excluded.offer_badge,
+             updated_at = excluded.updated_at`
+        )
+        .bind(
+          updated.enabled ? 1 : 0,
+          updated.orderInterval,
+          updated.title,
+          updated.description,
+          updated.discountType,
+          updated.discountValue,
+          updated.rewardItemId || '',
+          updated.rewardItemName || '',
+          updated.rewardItemQuantity || '',
+          updated.rewardItemImage || '',
+          updated.offerBadge || '',
+          updated.updatedAt
+        )
+        .run();
+      if (typeof fallbackDb.updateRewardConfig === 'function') {
+        fallbackDb.updateRewardConfig(updated);
+      }
+      return updated;
+    } catch (err) {
+      console.error("[D1 Error] updateRewardConfig fallback:", err);
+      return fallbackDb.updateRewardConfig(updates);
+    }
+  }
+
+  // --- USER AUTHENTICATION (PHONE + PASSWORD) ---
+  async registerUser(phone: string, password: string, name?: string, address?: string): Promise<{ user?: UserAccount; error?: string }> {
+    const normPhone = normalizePhone(phone);
+    if (normPhone.length < 10) return { error: 'Please enter a valid 10-digit phone number.' };
+    if (password.length < 4) return { error: 'Password must be at least 4 characters.' };
+
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.registerUser(normPhone, password, name, address);
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const existing = await d1.prepare(`SELECT id FROM users WHERE phone = ?`).bind(normPhone).first<{ id: string }>();
+      if (existing) {
+        return { error: 'An account with this phone number already exists. Please sign in.' };
+      }
+
+      const id = `usr-${Date.now().toString(36)}`;
+      const now = new Date().toISOString();
+      const passwordHash = hashPassword(password);
+      await d1
+        .prepare(
+          `INSERT INTO users (id, phone, password_hash, name, address, order_count, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
+        )
+        .bind(id, normPhone, passwordHash, name?.trim() || '', address?.trim() || '', now, now)
+        .run();
+
+      return {
+        user: {
+          id,
+          phone: normPhone,
+          name: name?.trim() || '',
+          address: address?.trim() || '',
+          orderCount: 0,
+          createdAt: now,
+        },
+      };
+    } catch (err) {
+      console.error("[D1 Error] registerUser fallback:", err);
+      return fallbackDb.registerUser(normPhone, password, name, address);
+    }
+  }
+
+  async loginUser(phone: string, password: string): Promise<{ user?: UserAccount; error?: string }> {
+    const normPhone = normalizePhone(phone);
+    if (normPhone.length < 10 || !password) return { error: 'Please enter phone number and password.' };
+
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.loginUser(normPhone, password);
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const row = await d1
+        .prepare(
+          `SELECT id, phone, password_hash as passwordHash, name, address, order_count as orderCount, created_at as createdAt
+           FROM users WHERE phone = ?`
+        )
+        .bind(normPhone)
+        .first<UserAccount & { passwordHash: string }>();
+
+      if (!row || !verifyPassword(password, row.passwordHash)) {
+        return { error: 'Invalid phone number or password.' };
+      }
+
+      return {
+        user: {
+          id: row.id,
+          phone: row.phone,
+          name: row.name || '',
+          address: row.address || '',
+          orderCount: Number(row.orderCount) || 0,
+          createdAt: row.createdAt,
+        },
+      };
+    } catch (err) {
+      console.error("[D1 Error] loginUser fallback:", err);
+      return fallbackDb.loginUser(normPhone, password);
+    }
+  }
+
+  async getUserByIdOrPhone(userId?: string, phone?: string): Promise<UserAccount | undefined> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.getUserByIdOrPhone(userId, phone);
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const normPhone = phone ? normalizePhone(phone) : '';
+      const row = userId
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE id = ?`)
+            .bind(userId)
+            .first<UserAccount>()
+        : normPhone
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE phone = ?`)
+            .bind(normPhone)
+            .first<UserAccount>()
+        : null;
+
+      if (!row) return undefined;
+      return {
+        ...row,
+        orderCount: Number(row.orderCount) || 0,
+      };
+    } catch (err) {
+      console.error("[D1 Error] getUserByIdOrPhone fallback:", err);
+      return fallbackDb.getUserByIdOrPhone(userId, phone);
+    }
   }
 
   // --- ANALYTICS SUMMARY ---

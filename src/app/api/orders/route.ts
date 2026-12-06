@@ -32,16 +32,40 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const body = await req.json();
-    const { orderId, status, customNote } = body;
+    const { orderId, id, status, customNote, items, itemsTotal, deliveryFee, grandTotal, deliveryAddress, specialInstructions } = body;
+    const resolvedOrderId = orderId || id;
 
-    if (!orderId || !status) {
+    if (!resolvedOrderId) {
+      return NextResponse.json(
+        { error: 'orderId parameter is required' },
+        { status: 400 }
+      );
+    }
+
+    if (items || deliveryAddress !== undefined || grandTotal !== undefined || specialInstructions !== undefined) {
+      const updatedDetails = await d1DbService.updateOrderDetails(resolvedOrderId, {
+        ...(items ? { items } : {}),
+        ...(itemsTotal !== undefined ? { itemsTotal: Number(itemsTotal) } : {}),
+        ...(deliveryFee !== undefined ? { deliveryFee: Number(deliveryFee) } : {}),
+        ...(grandTotal !== undefined ? { grandTotal: Number(grandTotal) } : {}),
+        ...(deliveryAddress !== undefined ? { deliveryAddress } : {}),
+        ...(specialInstructions !== undefined ? { specialInstructions } : {}),
+        ...(status ? { status } : {}),
+      });
+      if (!updatedDetails) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      }
+      return NextResponse.json(updatedDetails);
+    }
+
+    if (!status) {
       return NextResponse.json(
         { error: 'orderId and status parameters are required' },
         { status: 400 }
       );
     }
 
-    const updatedOrder = await d1DbService.updateOrderStatus(orderId, status, customNote);
+    const updatedOrder = await d1DbService.updateOrderStatus(resolvedOrderId, status, customNote);
     if (!updatedOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
@@ -49,7 +73,7 @@ export async function PUT(req: Request) {
     return NextResponse.json(updatedOrder);
   } catch (error) {
     return NextResponse.json(
-      { error: 'Failed to update order status', details: String(error) },
+      { error: 'Failed to update order', details: String(error) },
       { status: 500 }
     );
   }

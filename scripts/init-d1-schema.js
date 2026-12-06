@@ -28,12 +28,16 @@ const statements = [
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
+    matter TEXT,
+    tag TEXT,
     price_per_kg REAL NOT NULL,
     stock_kg REAL NOT NULL DEFAULT 0,
     is_in_stock INTEGER NOT NULL DEFAULT 1,
     is_todays_special INTEGER NOT NULL DEFAULT 0,
-    category TEXT DEFAULT 'fish',
+    category TEXT DEFAULT 'marine-fish',
     image TEXT,
+    video_url TEXT,
+    recipe_json TEXT,
     updated_at TEXT NOT NULL
   )`,
 
@@ -123,6 +127,42 @@ async function initSchema() {
       console.error(`❌ Statement ${i + 1} failed:`, data.errors);
     } else {
       console.log(`✅ Statement ${i + 1} succeeded.`);
+    }
+  }
+
+  console.log("🔍 Checking for missing columns on products table...");
+  const infoRes = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${dbId}/query`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ sql: 'PRAGMA table_info(products)' })
+  });
+  const infoData = await infoRes.json();
+  const existingCols = new Set((infoData.result?.[0]?.results || []).map(c => c.name));
+  const missingCols = [
+    ['matter', 'TEXT'],
+    ['tag', 'TEXT'],
+    ['video_url', 'TEXT'],
+    ['recipe_json', 'TEXT']
+  ].filter(([col]) => !existingCols.has(col));
+
+  for (const [col, colType] of missingCols) {
+    console.log(`➕ Adding missing column products.${col}...`);
+    const alterRes = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${dbId}/query`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ sql: `ALTER TABLE products ADD COLUMN ${col} ${colType}` })
+    });
+    const alterData = await alterRes.json();
+    if (!alterData.success) {
+      console.error(`❌ Failed to add column ${col}:`, alterData.errors);
+    } else {
+      console.log(`✅ Added column products.${col}.`);
     }
   }
 

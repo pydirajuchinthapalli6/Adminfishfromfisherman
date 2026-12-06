@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 
 // ============================================================
-// FISH FROM FISHERMAN — ADMIN AUTHENTICATION STORE
+// BELLA CIAO SEAFOOODS — ADMIN AUTHENTICATION STORE
 // Stores admin username, password hash, and active session tokens
 // ============================================================
 

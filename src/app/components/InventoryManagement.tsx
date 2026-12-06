@@ -1,9 +1,34 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Image from "next/image";
-import { Product, formatINR, formatINRRaw, USD_TO_INR } from "../types";
-import { Plus, Sparkles, Trash2, Fish, Pencil, Upload, Link as LinkIcon, Check, X, Image as ImageIcon } from "lucide-react";
+import {
+  Product,
+  ProductCategory,
+  ProductRecipe,
+  ProductRecipeStep,
+  USERPAGE_CATEGORIES,
+  normalizeCategoryId,
+  formatINR,
+  formatINRRaw,
+  USD_TO_INR,
+} from "../types";
+import {
+  Plus,
+  Sparkles,
+  Trash2,
+  Fish,
+  Pencil,
+  Upload,
+  Link as LinkIcon,
+  Check,
+  X,
+  Image as ImageIcon,
+  Video,
+  FileText,
+  ChefHat,
+  Search,
+} from "lucide-react";
 
 interface InventoryManagementProps {
   products: Product[];
@@ -13,13 +38,120 @@ interface InventoryManagementProps {
 }
 
 const PRESET_IMAGES = [
-  { label: "Yellowfin Tuna", value: "/images/tuna.png" },
-  { label: "Atlantic Salmon", value: "/images/salmon.png" },
+  { label: "Fresh Yellowfin Tuna", value: "/images/tuna.png" },
+  { label: "Atlantic Salmon Fillet", value: "/images/salmon.png" },
   { label: "Red Snapper", value: "/images/snapper.png" },
-  { label: "Jumbo Prawns", value: "/images/prawns.png" },
-  { label: "Pacific Cod", value: "/images/cod.png" },
+  { label: "Seer Fish / Vanjaram", value: "/images/seer-fish.jpg" },
+  { label: "Silver Pomfret", value: "/images/pomfret.jpg" },
+  { label: "Coastal Sardines", value: "/images/sardines.jpg" },
+  { label: "Jumbo Tiger Prawns", value: "/images/prawns.png" },
+  { label: "Butterfly Prawns", value: "/images/butterfly-prawns.jpg" },
+  { label: "Dry Prawns (Endu Royyalu)", value: "/images/dry-prawns.jpg" },
+  { label: "Pacific Cod Fillet", value: "/images/cod.png" },
+  { label: "Blue Swimmer Crab", value: "/images/crabs.jpg" },
+  { label: "Mud Crab Halved", value: "/images/mud-crab.jpg" },
+  { label: "Freshwater Rohu", value: "/images/freshwater-fish.jpg" },
+  { label: "Freshwater Catla Steaks", value: "/images/freshwater-steaks.jpg" },
+  { label: "Sun-Dried Anchovies", value: "/images/dry-fish.jpg" },
+  { label: "Dry Coastal Fish Slices", value: "/images/dry-fish-mix.jpg" },
+  { label: "Spiny Rock Lobster", value: "/images/lobster-whole.jpg" },
+  { label: "Split Lobster Tails", value: "/images/lobster.jpg" },
   { label: "Generic Fish", value: "/images/fish.png" },
 ];
+
+const CATEGORY_LABEL_MAP: Record<string, string> = {
+  crabs: "Crabs",
+  prawns: "Prawns",
+  "marine-fish": "Marine Fish",
+  "freshwater-fish": "Freshwater Fish",
+  "fillets-steaks": "Fillets & Steaks",
+  "dry-fish": "Dry Fish",
+  lobsters: "Lobsters",
+  fish: "Marine Fish",
+  special: "Fillets & Steaks",
+};
+
+interface ProductFormState {
+  name: string;
+  tag: string;
+  description: string;
+  matter: string;
+  pricePerKgINR: number;
+  isInStock: boolean;
+  isTodaysSpecial: boolean;
+  category: ProductCategory;
+  image: string;
+  imageSourceMode: "preset" | "file" | "url";
+  videoUrl: string;
+  videoSourceMode: "none" | "file" | "url";
+  hasCustomRecipe: boolean;
+  dishTitle: string;
+  prepTime: string;
+  cookTime: string;
+  bestFor: string;
+  ingredientsText: string;
+  steps: ProductRecipeStep[];
+}
+
+const DEFAULT_STEPS: ProductRecipeStep[] = [
+  {
+    title: "Clean & Pat Dry",
+    detail: "Rinse fresh pieces lightly in cool water, pat dry, and score thick cuts for even seasoning.",
+    durationSec: 6,
+  },
+  {
+    title: "Spice & Marinade",
+    detail: "Rub with turmeric, red chilli, crushed garlic, salt, and lemon juice; rest 15 minutes.",
+    durationSec: 7,
+  },
+  {
+    title: "Sear or Simmer",
+    detail: "Pan-sear in medium-hot oil or simmer gently in coastal masala until flaky and opaque.",
+    durationSec: 8,
+  },
+  {
+    title: "Finish & Serve",
+    detail: "Top with toasted curry leaves, fresh coriander, and a squeeze of lime before serving hot.",
+    durationSec: 7,
+  },
+];
+
+function createEmptyFormState(): ProductFormState {
+  return {
+    name: "",
+    tag: "",
+    description: "",
+    matter: "",
+    pricePerKgINR: 650,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: "marine-fish",
+    image: "/images/fish.png",
+    imageSourceMode: "preset",
+    videoUrl: "",
+    videoSourceMode: "none",
+    hasCustomRecipe: false,
+    dishTitle: "",
+    prepTime: "10 mins",
+    cookTime: "12 mins",
+    bestFor: "Tawa Fry, Grill & Coastal Curry",
+    ingredientsText: "Fresh Catch, Ginger-Garlic Paste, Turmeric, Red Chilli, Curry Leaves, Lemon",
+    steps: DEFAULT_STEPS.map((s) => ({ ...s })),
+  };
+}
+
+function getYouTubeEmbedUrl(url: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const watchMatch = trimmed.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+  if (watchMatch && watchMatch[1]) {
+    return `https://www.youtube.com/embed/${watchMatch[1]}`;
+  }
+  if (trimmed.includes("youtube.com/embed/")) {
+    return trimmed;
+  }
+  return null;
+}
 
 export default function InventoryManagement({
   products,
@@ -27,145 +159,215 @@ export default function InventoryManagement({
   onUpdateProduct,
   onDeleteProduct,
 }: InventoryManagementProps) {
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [activeFormTab, setActiveFormTab] = useState<"basic" | "matter" | "video">("basic");
+  const [form, setForm] = useState<ProductFormState>(createEmptyFormState);
+  const [submitting, setSubmitting] = useState(false);
 
-  // New item form state (Prices stored & edited in Indian Rupees ₹)
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [pricePerKgINR, setPricePerKgINR] = useState<number>(1500);
-  const [stockKg, setStockKg] = useState<number>(25);
-  const [isInStock, setIsInStock] = useState(true);
-  const [isTodaysSpecial, setIsTodaysSpecial] = useState(false);
-  const [category, setCategory] = useState<Product["category"]>("fish");
-  const [image, setImage] = useState("/images/fish.png");
-  const [imageSourceMode, setImageSourceMode] = useState<"preset" | "file" | "url">("preset");
-  const [submittingAdd, setSubmittingAdd] = useState(false);
-
-  // Edit item form state (Prices stored & edited in Indian Rupees ₹)
-  const [editName, setEditName] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editPricePerKgINR, setEditPricePerKgINR] = useState<number>(0);
-  const [editStockKg, setEditStockKg] = useState<number>(0);
-  const [editIsInStock, setEditIsInStock] = useState(true);
-  const [editIsTodaysSpecial, setEditIsTodaysSpecial] = useState(false);
-  const [editCategory, setEditCategory] = useState<Product["category"]>("fish");
-  const [editImage, setEditImage] = useState("");
-  const [editImageSourceMode, setEditImageSourceMode] = useState<"preset" | "file" | "url">("preset");
-  const [submittingEdit, setSubmittingEdit] = useState(false);
+  // Catalog Filters
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Inline table quick editing state
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
   const [inlinePriceINR, setInlinePriceINR] = useState<number>(0);
-  const [inlineStock, setInlineStock] = useState<number>(0);
   const [savingInline, setSavingInline] = useState(false);
 
-  const resetAddForm = () => {
-    setName("");
-    setDescription("");
-    setPricePerKgINR(1500);
-    setStockKg(25);
-    setIsInStock(true);
-    setIsTodaysSpecial(false);
-    setCategory("fish");
-    setImage("/images/fish.png");
-    setImageSourceMode("preset");
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      const normCat = normalizeCategoryId(p.category);
+      const matchesCat =
+        categoryFilter === "all"
+          ? true
+          : categoryFilter === "fresh-catch"
+          ? p.isTodaysSpecial
+          : normCat === categoryFilter;
+      if (!matchesCat) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.description || "").toLowerCase().includes(q) ||
+        (p.matter || "").toLowerCase().includes(q) ||
+        (p.tag || "").toLowerCase().includes(q)
+      );
+    });
+  }, [products, categoryFilter, searchQuery]);
+
+  const openAddModal = () => {
+    setForm(createEmptyFormState());
+    setEditingProductId(null);
+    setActiveFormTab("basic");
+    setModalMode("add");
   };
 
-  const handleOpenEditModal = (product: Product) => {
-    setEditingProduct(product);
-    setEditName(product.name);
-    setEditDescription(product.description || "");
-    setEditPricePerKgINR(Math.round(product.pricePerKg * USD_TO_INR));
-    setEditStockKg(product.stockKg);
-    setEditIsInStock(product.isInStock);
-    setEditIsTodaysSpecial(product.isTodaysSpecial);
-    setEditCategory(product.category);
-    setEditImage(product.image || "/images/fish.png");
+  const openEditModal = (product: Product) => {
+    const imgUrl = product.image || "/images/fish.png";
+    const imageSourceMode: "preset" | "file" | "url" = imgUrl.startsWith("data:")
+      ? "file"
+      : imgUrl.startsWith("http://") || imgUrl.startsWith("https://")
+      ? "url"
+      : "preset";
 
-    const imgUrl = product.image || "";
-    if (imgUrl.startsWith("data:")) {
-      setEditImageSourceMode("file");
-    } else if (imgUrl.startsWith("http://") || imgUrl.startsWith("https://")) {
-      setEditImageSourceMode("url");
-    } else {
-      setEditImageSourceMode("preset");
-    }
+    const vUrl = product.videoUrl || "";
+    const videoSourceMode: "none" | "file" | "url" = !vUrl
+      ? "none"
+      : vUrl.startsWith("data:")
+      ? "file"
+      : "url";
+
+    const r = product.recipe;
+    setForm({
+      name: product.name,
+      tag: product.tag || "",
+      description: product.description || "",
+      matter: product.matter || "",
+      pricePerKgINR: Math.round(product.pricePerKg * USD_TO_INR),
+      isInStock: product.isInStock,
+      isTodaysSpecial: product.isTodaysSpecial,
+      category: normalizeCategoryId(product.category),
+      image: imgUrl,
+      imageSourceMode,
+      videoUrl: vUrl,
+      videoSourceMode,
+      hasCustomRecipe: Boolean(r),
+      dishTitle: r?.dishTitle || `${product.name} Coastal Recipe`,
+      prepTime: r?.prepTime || "10 mins",
+      cookTime: r?.cookTime || "12 mins",
+      bestFor: r?.bestFor || "Tawa Fry, Grill & Coastal Curry",
+      ingredientsText: r?.ingredients?.join(", ") || "Fresh Catch, Ginger-Garlic Paste, Turmeric, Chilli, Lemon",
+      steps:
+        r?.steps && r.steps.length > 0
+          ? r.steps.map((s) => ({ ...s }))
+          : DEFAULT_STEPS.map((s) => ({ ...s })),
+    });
+    setEditingProductId(product.id);
+    setActiveFormTab("basic");
+    setModalMode("edit");
   };
 
-  const handleFileUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    setImageState: (val: string) => void
-  ) => {
+  const closeModal = () => {
+    setModalMode(null);
+    setEditingProductId(null);
+  };
+
+  const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          setImageState(reader.result);
-        }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        setForm((prev) => ({ ...prev, image: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleVideoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      alert("Please choose a video file under 15 MB or paste a direct video / YouTube link.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        setForm((prev) => ({ ...prev, videoUrl: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleStepChange = (index: number, field: keyof ProductRecipeStep, value: string | number) => {
+    setForm((prev) => ({
+      ...prev,
+      steps: prev.steps.map((s, idx) => (idx === index ? { ...s, [field]: value } : s)),
+    }));
+  };
+
+  const handleAddStep = () => {
+    setForm((prev) => ({
+      ...prev,
+      steps: [
+        ...prev.steps,
+        { title: `Step ${prev.steps.length + 1}`, detail: "", durationSec: 7 },
+      ],
+    }));
+  };
+
+  const handleRemoveStep = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      steps: prev.steps.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const buildRecipePayload = (): ProductRecipe | undefined => {
+    if (!form.hasCustomRecipe) return undefined;
+    const ingredients = form.ingredientsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const cleanedSteps = form.steps
+      .filter((s) => s.title.trim() || s.detail.trim())
+      .map((s) => ({
+        title: s.title.trim() || "Preparation Step",
+        detail: s.detail.trim() || "Cook on medium heat until fresh & tender.",
+        durationSec: Math.max(3, Number(s.durationSec) || 6),
+      }));
+
+    return {
+      dishTitle: form.dishTitle.trim() || `${form.name.trim()} Coastal Special`,
+      prepTime: form.prepTime.trim() || "10 mins",
+      cookTime: form.cookTime.trim() || "12 mins",
+      bestFor: form.bestFor.trim() || "Tawa Fry & Curry",
+      ingredients: ingredients.length > 0 ? ingredients : ["Fresh Catch", "Spices", "Lemon"],
+      steps: cleanedSteps.length > 0 ? cleanedSteps : DEFAULT_STEPS,
+    };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    setSubmitting(true);
+    try {
+      const payload: Omit<Product, "id" | "updatedAt"> = {
+        name: form.name.trim(),
+        tag: form.tag.trim(),
+        description: form.description.trim(),
+        matter: form.matter.trim(),
+        pricePerKg: Number(form.pricePerKgINR) / USD_TO_INR,
+        isInStock: form.isInStock,
+        isTodaysSpecial: form.isTodaysSpecial,
+        category: form.category,
+        image: form.image || "/images/fish.png",
+        videoUrl: form.videoSourceMode === "none" ? "" : form.videoUrl.trim(),
+        recipe: buildRecipePayload(),
       };
-      reader.readAsDataURL(file);
-    }
-  };
 
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setSubmittingAdd(true);
-    try {
-      await onAddProduct({
-        name,
-        description,
-        pricePerKg: Number(pricePerKgINR) / USD_TO_INR,
-        stockKg: Number(stockKg),
-        isInStock,
-        isTodaysSpecial,
-        category,
-        image,
-      });
-      setShowAddModal(false);
-      resetAddForm();
+      if (modalMode === "edit" && editingProductId) {
+        await onUpdateProduct(editingProductId, payload);
+      } else {
+        await onAddProduct(payload);
+      }
+      closeModal();
     } finally {
-      setSubmittingAdd(false);
-    }
-  };
-
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingProduct || !editName.trim()) return;
-    setSubmittingEdit(true);
-    try {
-      await onUpdateProduct(editingProduct.id, {
-        name: editName,
-        description: editDescription,
-        pricePerKg: Number(editPricePerKgINR) / USD_TO_INR,
-        stockKg: Number(editStockKg),
-        isInStock: editIsInStock,
-        isTodaysSpecial: editIsTodaysSpecial,
-        category: editCategory,
-        image: editImage,
-      });
-      setEditingProduct(null);
-    } finally {
-      setSubmittingEdit(false);
+      setSubmitting(false);
     }
   };
 
   const handleStartInlineEdit = (product: Product) => {
     setInlineEditingId(product.id);
     setInlinePriceINR(Math.round(product.pricePerKg * USD_TO_INR));
-    setInlineStock(product.stockKg);
   };
 
   const handleSaveInlineEdit = async (id: string) => {
     setSavingInline(true);
     try {
-      const stock = Number(inlineStock);
       await onUpdateProduct(id, {
         pricePerKg: Number(inlinePriceINR) / USD_TO_INR,
-        stockKg: stock,
-        isInStock: stock > 0,
       });
       setInlineEditingId(null);
     } finally {
@@ -181,145 +383,69 @@ export default function InventoryManagement({
     await onUpdateProduct(product.id, { isTodaysSpecial: !product.isTodaysSpecial });
   };
 
-  const renderImagePicker = (
-    currentImage: string,
-    setCurrentImage: (val: string) => void,
-    mode: "preset" | "file" | "url",
-    setMode: (mode: "preset" | "file" | "url") => void
-  ) => (
-    <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
-      <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.5rem", display: "block", color: "#0f172a" }}>
-        Product Image &amp; Thumbnail
-      </label>
-
-      {/* Mode Selector Tabs */}
-      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.85rem" }}>
-        <button
-          type="button"
-          onClick={() => setMode("preset")}
-          className={`btn-sm ${mode === "preset" ? "btn-primary" : "btn-secondary"}`}
-          style={{ fontSize: "0.78rem", padding: "0.35rem 0.75rem", display: "flex", alignItems: "center", gap: "0.3rem" }}
-        >
-          <ImageIcon size={13} /> Select Preset
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("file")}
-          className={`btn-sm ${mode === "file" ? "btn-primary" : "btn-secondary"}`}
-          style={{ fontSize: "0.78rem", padding: "0.35rem 0.75rem", display: "flex", alignItems: "center", gap: "0.3rem" }}
-        >
-          <Upload size={13} /> Upload File
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("url")}
-          className={`btn-sm ${mode === "url" ? "btn-primary" : "btn-secondary"}`}
-          style={{ fontSize: "0.78rem", padding: "0.35rem 0.75rem", display: "flex", alignItems: "center", gap: "0.3rem" }}
-        >
-          <LinkIcon size={13} /> Web Image URL
-        </button>
-      </div>
-
-      <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
-        {/* Preview Thumbnail */}
-        <div
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: "12px",
-            background: "#ffffff",
-            border: "2px dashed #0284c7",
-            overflow: "hidden",
-            position: "relative",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          {currentImage ? (
-            <Image
-              src={currentImage}
-              alt="Preview"
-              width={60}
-              height={60}
-              style={{ objectFit: "cover" }}
-              unoptimized
-            />
-          ) : (
-            <Fish size={24} className="text-blue-600" />
-          )}
-        </div>
-
-        {/* Input Control dependent on mode */}
-        <div style={{ flex: 1 }}>
-          {mode === "preset" && (
-            <select
-              value={PRESET_IMAGES.some((p) => p.value === currentImage) ? currentImage : "/images/fish.png"}
-              onChange={(e) => setCurrentImage(e.target.value)}
-              className="input-control"
-            >
-              {PRESET_IMAGES.map((preset) => (
-                <option key={preset.value} value={preset.value}>
-                  {preset.label} ({preset.value})
-                </option>
-              ))}
-            </select>
-          )}
-
-          {mode === "file" && (
-            <div>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFileUpload(e, setCurrentImage)}
-                className="input-control"
-                style={{ padding: "0.4rem" }}
-              />
-              <span style={{ fontSize: "0.75rem", color: "#64748b", display: "block", marginTop: "0.2rem" }}>
-                Select an image file (PNG, JPG, WEBP) from your computer.
-              </span>
-            </div>
-          )}
-
-          {mode === "url" && (
-            <div>
-              <input
-                type="url"
-                placeholder="https://example.com/fish-photo.jpg"
-                value={currentImage.startsWith("data:") ? "" : currentImage}
-                onChange={(e) => setCurrentImage(e.target.value)}
-                className="input-control"
-              />
-              <span style={{ fontSize: "0.75rem", color: "#64748b", display: "block", marginTop: "0.2rem" }}>
-                Enter direct image URL from web.
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const youtubePreviewUrl = form.videoSourceMode === "url" ? getYouTubeEmbedUrl(form.videoUrl) : null;
 
   return (
     <div className="inventory-view">
       {/* Header Controls */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.75rem", flexWrap: "wrap", gap: "1rem" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "1rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-          <div style={{ width: 44, height: 44, borderRadius: "12px", background: "rgba(255,255,255,0.9)", display: "flex", alignItems: "center", justifyContent: "center", padding: "6px" }}>
-            <Image src="/images/fish.png" alt="Fish Logo" width={34} height={34} style={{ objectFit: "contain" }} />
+          <div style={{ width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+            <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
-            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Inventory &amp; Store Catalog</h2>
-            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
-              Add new fish items, change price per KG (in ₹ INR), stock quantity &amp; images, and manage Today&apos;s Special features.
+            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Inventory &amp; Userpage Catalog Sync</h2>
+            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
+              Manage all 7 storefront categories, prices (₹ INR), fish matter, recipe cooking steps, videos, and Fresh Catch highlights.
             </p>
           </div>
         </div>
 
-        <button className="btn-primary" onClick={() => setShowAddModal(true)}>
+        <button className="btn-primary" onClick={openAddModal}>
           <Plus size={18} /> Add New Fish Item
         </button>
+      </div>
+
+      {/* Category Filter Pills & Search */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+          {[
+            { id: "all", label: `All (${products.length})` },
+            { id: "fresh-catch", label: "Fresh Catch" },
+            ...USERPAGE_CATEGORIES,
+          ].map((cat) => {
+            const active = categoryFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryFilter(cat.id)}
+                className="btn-sm"
+                style={{
+                  background: active ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(255, 255, 255, 0.92)",
+                  color: active ? "#ffffff" : "#0f172a",
+                  border: active ? "1.5px solid #38bdf8" : "1px solid rgba(255,255,255,0.6)",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ position: "relative", minWidth: "240px", flex: "0 1 300px" }}>
+          <Search size={15} style={{ position: "absolute", left: "11px", top: "50%", transform: "translateY(-50%)", color: "#64748b" }} />
+          <input
+            type="text"
+            placeholder="Search fish, matter, or tag..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="input-control"
+            style={{ padding: "0.5rem 0.85rem 0.5rem 2.1rem", fontSize: "0.85rem" }}
+          />
+        </div>
       </div>
 
       {/* Catalog Table */}
@@ -327,476 +453,715 @@ export default function InventoryManagement({
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Fish Item &amp; Product Image</th>
+              <th>Fish Item, Category &amp; Media</th>
               <th>Price per KG</th>
-              <th>Stock (KG)</th>
-              <th>Availability Toggle</th>
-              <th>Today&apos;s Special (Homepage)</th>
+              <th>Availability</th>
+              <th>Fresh Catch Row</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => {
-              const isInline = inlineEditingId === product.id;
+            {filteredProducts.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ textAlign: "center", padding: "3rem 1.5rem", color: "#64748b" }}>
+                  No fish items matched your filter. Click <strong>Add New Fish Item</strong> to create one.
+                </td>
+              </tr>
+            ) : (
+              filteredProducts.map((product) => {
+                const isInline = inlineEditingId === product.id;
+                const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Marine Fish";
 
-              return (
-                <tr key={product.id}>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-                      <div
+                return (
+                  <tr key={product.id}>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+                        <div
+                          style={{
+                            width: 56,
+                            height: 56,
+                            borderRadius: "14px",
+                            background: "#f1f5f9",
+                            border: "1px solid #cbd5e1",
+                            overflow: "hidden",
+                            position: "relative",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {product.image ? (
+                            <Image
+                              src={product.image}
+                              alt={product.name}
+                              fill
+                              style={{ objectFit: "cover" }}
+                              sizes="56px"
+                              unoptimized
+                            />
+                          ) : (
+                            <Fish size={24} className="text-blue-600" />
+                          )}
+                        </div>
+                        <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap", fontWeight: 900, fontSize: "0.98rem", color: "#0f172a" }}>
+                            <span>{product.name}</span>
+                            <span
+                              style={{
+                                fontSize: "0.7rem",
+                                padding: "0.14rem 0.45rem",
+                                borderRadius: "6px",
+                                background: "#e0f2fe",
+                                color: "#0369a1",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {categoryDisplay}
+                            </span>
+                            {product.tag && (
+                              <span
+                                style={{
+                                  fontSize: "0.68rem",
+                                  padding: "0.14rem 0.45rem",
+                                  borderRadius: "6px",
+                                  background: "#fef3c7",
+                                  color: "#92400e",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {product.tag}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: "0.78rem", color: "#475569", maxWidth: "330px", marginTop: "2px" }}>
+                            {product.description}
+                          </div>
+                          <div style={{ display: "flex", gap: "0.4rem", marginTop: "4px", flexWrap: "wrap" }}>
+                            {product.matter && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#0369a1", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: "9999px", padding: "1px 7px" }}>
+                                <FileText size={10} /> Matter Added
+                              </span>
+                            )}
+                            {product.videoUrl && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#7c3aed", background: "#f5f3ff", border: "1px solid #ddd6fe", borderRadius: "9999px", padding: "1px 7px" }}>
+                                <Video size={10} /> Recipe Video
+                              </span>
+                            )}
+                            {product.recipe && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "9999px", padding: "1px 7px" }}>
+                                <ChefHat size={10} /> {product.recipe.steps.length} Steps Guide
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Price per KG with Quick Edit in INR */}
+                    <td>
+                      {isInline ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                          <span style={{ fontSize: "0.9rem", fontWeight: 900, color: "#0284c7" }}>₹</span>
+                          <input
+                            type="number"
+                            step="1"
+                            value={inlinePriceINR || ""}
+                            onChange={(e) => setInlinePriceINR(parseFloat(e.target.value) || 0)}
+                            style={{
+                              width: "86px",
+                              padding: "0.25rem 0.4rem",
+                              borderRadius: "6px",
+                              border: "2px solid #0284c7",
+                              fontWeight: 800,
+                              fontSize: "0.9rem",
+                            }}
+                          />
+                          <span style={{ fontSize: "0.75rem", color: "#64748b" }}>/kg</span>
+                        </div>
+                      ) : (
+                        <div>
+                          <span style={{ fontWeight: 900, fontSize: "1.02rem", color: "#0f172a" }}>
+                            {formatINR(product.pricePerKg)}
+                          </span>
+                          <span style={{ fontSize: "0.78rem", color: "#64748b" }}> / kg</span>
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Availability Toggle */}
+                    <td>
+                      <label className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={product.isInStock}
+                          onChange={() => handleToggleStock(product)}
+                        />
+                        <span className="toggle-slider" />
+                      </label>
+                      <div style={{ fontSize: "0.76rem", fontWeight: 800, marginTop: "0.25rem", color: product.isInStock ? "#059669" : "#dc2626" }}>
+                        {product.isInStock ? "In Stock" : "Out of Stock"}
+                      </div>
+                    </td>
+
+                    {/* Fresh Catch Toggle */}
+                    <td>
+                      <button
+                        onClick={() => handleToggleTodaysSpecial(product)}
+                        className={`btn-sm ${product.isTodaysSpecial ? "btn-primary" : "btn-secondary"}`}
                         style={{
-                          width: 52,
-                          height: 52,
-                          borderRadius: "14px",
-                          background: "#f1f5f9",
-                          border: "1px solid #cbd5e1",
-                          overflow: "hidden",
-                          position: "relative",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
+                          background: product.isTodaysSpecial ? "linear-gradient(135deg, #fb8500, #ffb703)" : undefined,
+                          color: product.isTodaysSpecial ? "#000" : undefined,
+                          fontWeight: 800,
                         }}
                       >
-                        {product.image ? (
-                          <Image
-                            src={product.image}
-                            alt={product.name}
-                            width={48}
-                            height={48}
-                            style={{ objectFit: "cover" }}
-                            unoptimized
-                          />
+                        <Sparkles size={14} />
+                        {product.isTodaysSpecial ? "In Fresh Catch" : "Add to Fresh Catch"}
+                      </button>
+                    </td>
+
+                    {/* Actions Column */}
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                        {isInline ? (
+                          <>
+                            <button
+                              className="btn-primary btn-sm"
+                              onClick={() => handleSaveInlineEdit(product.id)}
+                              disabled={savingInline}
+                              title="Save Quick Edit"
+                              style={{ padding: "0.35rem 0.55rem" }}
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              className="btn-secondary btn-sm"
+                              onClick={() => setInlineEditingId(null)}
+                              title="Cancel Quick Edit"
+                              style={{ padding: "0.35rem 0.55rem" }}
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
                         ) : (
-                          <Fish size={24} className="text-blue-600" />
+                          <>
+                            <button
+                              className="btn-secondary btn-sm"
+                              onClick={() => handleStartInlineEdit(product)}
+                              title="Quick Edit Price"
+                              style={{ padding: "0.35rem 0.55rem", fontWeight: 800 }}
+                            >
+                              ₹
+                            </button>
+                            <button
+                              className="btn-secondary btn-sm"
+                              onClick={() => openEditModal(product)}
+                              title="Edit fish details, matter, video & recipe"
+                              style={{ color: "#0284c7" }}
+                            >
+                              <Pencil size={14} /> Edit
+                            </button>
+                            <button
+                              className="btn-secondary btn-sm"
+                              onClick={() => onDeleteProduct(product.id)}
+                              title="Delete item"
+                              style={{ color: "#dc2626" }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
                         )}
                       </div>
-                      <div>
-                        <div style={{ fontWeight: 900, fontSize: "1rem", color: "#0f172a" }}>
-                          {product.name}
-                          <span
-                            style={{
-                              marginLeft: "0.5rem",
-                              fontSize: "0.72rem",
-                              padding: "0.15rem 0.45rem",
-                              borderRadius: "6px",
-                              background: "#e0f2fe",
-                              color: "#0369a1",
-                              fontWeight: 700,
-                              textTransform: "uppercase",
-                            }}
-                          >
-                            {product.category}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: "0.78rem", color: "#64748b", maxWidth: "280px" }}>
-                          {product.description}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Price per KG with Quick Edit in INR */}
-                  <td>
-                    {isInline ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                        <span style={{ fontSize: "0.9rem", fontWeight: 900, color: "#0284c7" }}>₹</span>
-                        <input
-                          type="number"
-                          step="1"
-                          value={inlinePriceINR || ""}
-                          onChange={(e) => setInlinePriceINR(parseFloat(e.target.value) || 0)}
-                          style={{
-                            width: "90px",
-                            padding: "0.25rem 0.4rem",
-                            borderRadius: "6px",
-                            border: "2px solid #0284c7",
-                            fontWeight: 800,
-                            fontSize: "0.9rem",
-                          }}
-                        />
-                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>/kg</span>
-                      </div>
-                    ) : (
-                      <div>
-                        <span style={{ fontWeight: 900, fontSize: "1.05rem", color: "#0f172a" }}>
-                          {formatINR(product.pricePerKg)}
-                        </span>
-                        <span style={{ fontSize: "0.78rem", color: "#64748b" }}> / kg</span>
-                      </div>
-                    )}
-                  </td>
-
-                  {/* Stock KG with Quick Edit */}
-                  <td>
-                    {isInline ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                        <input
-                          type="number"
-                          value={inlineStock}
-                          onChange={(e) => setInlineStock(parseFloat(e.target.value) || 0)}
-                          style={{
-                            width: "70px",
-                            padding: "0.25rem 0.4rem",
-                            borderRadius: "6px",
-                            border: "2px solid #0284c7",
-                            fontWeight: 800,
-                            fontSize: "0.9rem",
-                          }}
-                        />
-                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>kg</span>
-                      </div>
-                    ) : (
-                      <span style={{ fontWeight: 800, color: product.stockKg < 10 ? "#dc2626" : "#0f172a" }}>
-                        {product.stockKg} kg
-                      </span>
-                    )}
-                  </td>
-
-                  {/* Availability Toggle */}
-                  <td>
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={product.isInStock}
-                        onChange={() => handleToggleStock(product)}
-                      />
-                      <span className="toggle-slider" />
-                    </label>
-                    <div style={{ fontSize: "0.78rem", fontWeight: 800, marginTop: "0.25rem", color: product.isInStock ? "#059669" : "#dc2626" }}>
-                      {product.isInStock ? "In Stock" : "Out of Stock"}
-                    </div>
-                  </td>
-
-                  {/* Today's Special Toggle */}
-                  <td>
-                    <button
-                      onClick={() => handleToggleTodaysSpecial(product)}
-                      className={`btn-sm ${product.isTodaysSpecial ? "btn-primary" : "btn-secondary"}`}
-                      style={{
-                        background: product.isTodaysSpecial ? "linear-gradient(135deg, #fb8500, #ffb703)" : undefined,
-                        color: product.isTodaysSpecial ? "#000" : undefined,
-                        fontWeight: 900,
-                      }}
-                    >
-                      <Sparkles size={14} />
-                      {product.isTodaysSpecial ? "Featured Special" : "Mark as Special"}
-                    </button>
-                  </td>
-
-                  {/* Actions Column */}
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                      {isInline ? (
-                        <>
-                          <button
-                            className="btn-primary btn-sm"
-                            onClick={() => handleSaveInlineEdit(product.id)}
-                            disabled={savingInline}
-                            title="Save Quick Edit"
-                            style={{ padding: "0.35rem 0.5rem" }}
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            className="btn-secondary btn-sm"
-                            onClick={() => setInlineEditingId(null)}
-                            title="Cancel Quick Edit"
-                            style={{ padding: "0.35rem 0.5rem" }}
-                          >
-                            <X size={14} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className="btn-secondary btn-sm"
-                            onClick={() => handleStartInlineEdit(product)}
-                            title="Quick Edit Price & Stock"
-                            style={{ padding: "0.35rem 0.55rem" }}
-                          >
-                            ⚡
-                          </button>
-                          <button
-                            className="btn-secondary btn-sm"
-                            onClick={() => handleOpenEditModal(product)}
-                            title="Edit full item details & image"
-                            style={{ color: "#0284c7" }}
-                          >
-                            <Pencil size={14} /> Edit
-                          </button>
-                          <button
-                            className="btn-secondary btn-sm"
-                            onClick={() => onDeleteProduct(product.id)}
-                            title="Delete item"
-                            style={{ color: "#dc2626" }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Add Item Modal */}
-      {showAddModal && (
-        <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px" }}>
-            <div className="modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <Image src="/images/fish.png" alt="Fish Logo" width={32} height={32} />
-                <h3 style={{ fontSize: "1.3rem", fontWeight: 900 }}>Add New Fish Item to Catalog</h3>
+      {/* Unified Add / Edit Fish Item Modal */}
+      {modalMode && (
+        <div className="modal-overlay" onClick={closeModal}>
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "700px", maxHeight: "92vh", overflowY: "auto" }}
+          >
+            <div className="modal-header" style={{ marginBottom: "1rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+                <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={32} height={32} style={{ borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />
+                <div>
+                  <h3 style={{ fontSize: "1.25rem", fontWeight: 900 }}>
+                    {modalMode === "edit" ? "Edit Fish Details, Matter & Video" : "Add New Fish Item to Store"}
+                  </h3>
+                  <p style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "2px" }}>
+                    Changes sync directly with Userpage categories, Fresh Catch row &amp; Item Details modal.
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setShowAddModal(false)} style={{ background: "none", fontSize: "1.3rem", border: "none", cursor: "pointer" }}>
+              <button onClick={closeModal} style={{ background: "none", fontSize: "1.3rem", border: "none", cursor: "pointer" }}>
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Fish Item Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. King Seer Fish (Vanjaram)"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="input-control"
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Description &amp; Boat Landing Details
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Freshly landed from deep sea boats at Jaalari Peta. Firm thick steaks."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="input-control"
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                    Price per KG (₹ INR)
-                  </label>
-                  <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                    <span style={{ position: "absolute", left: "0.75rem", fontWeight: 900, color: "#0284c7" }}>₹</span>
-                    <input
-                      type="number"
-                      step="1"
-                      required
-                      placeholder="e.g. 1500"
-                      value={pricePerKgINR || ""}
-                      onChange={(e) => setPricePerKgINR(parseFloat(e.target.value) || 0)}
-                      className="input-control"
-                      style={{ paddingLeft: "2rem" }}
-                    />
-                  </div>
-                  <div style={{ fontSize: "0.78rem", color: "#0284c7", marginTop: "0.25rem", fontWeight: 700 }}>
-                    Price = {formatINRRaw(pricePerKgINR)} / kg
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                    Stock Available (KG)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={stockKg}
-                    onChange={(e) => setStockKg(parseFloat(e.target.value) || 0)}
-                    className="input-control"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Category
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as Product["category"])}
-                  className="input-control"
-                >
-                  <option value="fish">Fresh Fish</option>
-                  <option value="prawns">Prawns &amp; Shellfish</option>
-                  <option value="crabs">Crabs</option>
-                  <option value="special">Specialty Cut / Sashimi</option>
-                </select>
-              </div>
-
-              {/* Image Picker */}
-              {renderImagePicker(image, setImage, imageSourceMode, setImageSourceMode)}
-
-              <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.5rem" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800 }}>
-                  <input
-                    type="checkbox"
-                    checked={isInStock}
-                    onChange={(e) => setIsInStock(e.target.checked)}
-                  />
-                  Mark In-Stock Immediately
-                </label>
-
-                <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800, color: "#d97706" }}>
-                  <input
-                    type="checkbox"
-                    checked={isTodaysSpecial}
-                    onChange={(e) => setIsTodaysSpecial(e.target.checked)}
-                  />
-                  Highlight as Today&apos;s Special
-                </label>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
-                <button type="button" className="btn-secondary" onClick={() => setShowAddModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={submittingAdd} className="btn-primary">
-                  {submittingAdd ? "Adding..." : "Add Fish Item"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Item Modal */}
-      {editingProduct && (
-        <div className="modal-overlay" onClick={() => setEditingProduct(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px" }}>
-            <div className="modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <Pencil size={22} className="text-blue-600" />
-                <h3 style={{ fontSize: "1.3rem", fontWeight: 900 }}>Edit Fish Item Details</h3>
-              </div>
-              <button onClick={() => setEditingProduct(null)} style={{ background: "none", fontSize: "1.3rem", border: "none", cursor: "pointer" }}>
-                ✕
-              </button>
+            {/* Editor Section Tabs */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.5rem", marginBottom: "1.25rem", background: "#f1f5f9", padding: "5px", borderRadius: "12px" }}>
+              {[
+                { id: "basic" as const, label: "Details, Price & Photo", icon: ImageIcon },
+                { id: "matter" as const, label: "Matter About Fish", icon: FileText },
+                { id: "video" as const, label: "Video & How to Cook", icon: Video },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = activeFormTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveFormTab(t.id)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      padding: "0.55rem 0.65rem",
+                      borderRadius: "8px",
+                      border: "none",
+                      cursor: "pointer",
+                      fontSize: "0.8rem",
+                      fontWeight: 800,
+                      background: active ? "#ffffff" : "transparent",
+                      color: active ? "#0284c7" : "#475569",
+                      boxShadow: active ? "0 2px 6px rgba(2, 132, 199, 0.14)" : "none",
+                    }}
+                  >
+                    <Icon size={14} /> {t.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <form onSubmit={handleEditSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Fish Item Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="input-control"
-                />
-              </div>
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {/* TAB 1: BASIC, CATEGORY, PRICING & IMAGE */}
+              {activeFormTab === "basic" && (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: "0.85rem" }}>
+                    <div>
+                      <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                        Fish Item Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Seer Fish / Vanjaram Steaks"
+                        value={form.name}
+                        onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                        className="input-control"
+                      />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                        Badge Tag (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Chef's Pick, Boat Fresh"
+                        value={form.tag}
+                        onChange={(e) => setForm((p) => ({ ...p, tag: e.target.value }))}
+                        className="input-control"
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Description &amp; Catch Details
-                </label>
-                <textarea
-                  rows={3}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="input-control"
-                />
-              </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
+                    <div>
+                      <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                        Userpage Category *
+                      </label>
+                      <select
+                        value={form.category}
+                        onChange={(e) => setForm((p) => ({ ...p, category: e.target.value as ProductCategory }))}
+                        className="input-control"
+                      >
+                        {USERPAGE_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                    Price per KG (₹ INR)
-                  </label>
-                  <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                    <span style={{ position: "absolute", left: "0.75rem", fontWeight: 900, color: "#0284c7" }}>₹</span>
-                    <input
-                      type="number"
-                      step="1"
-                      required
-                      placeholder="e.g. 1500"
-                      value={editPricePerKgINR || ""}
-                      onChange={(e) => setEditPricePerKgINR(parseFloat(e.target.value) || 0)}
+                    <div>
+                      <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                        Price per KG (₹ INR) *
+                      </label>
+                      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                        <span style={{ position: "absolute", left: "0.75rem", fontWeight: 900, color: "#0284c7" }}>₹</span>
+                        <input
+                          type="number"
+                          step="1"
+                          required
+                          value={form.pricePerKgINR || ""}
+                          onChange={(e) => setForm((p) => ({ ...p, pricePerKgINR: parseFloat(e.target.value) || 0 }))}
+                          className="input-control"
+                          style={{ paddingLeft: "1.85rem" }}
+                        />
+                      </div>
+                      <div style={{ fontSize: "0.74rem", color: "#0284c7", marginTop: "0.2rem", fontWeight: 700 }}>
+                        {formatINRRaw(form.pricePerKgINR)} / kg
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Image Picker */}
+                  <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                    <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.5rem", display: "block", color: "#0f172a" }}>
+                      Product Image &amp; Thumbnail
+                    </label>
+                    <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.85rem", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, imageSourceMode: "preset" }))}
+                        className={`btn-sm ${form.imageSourceMode === "preset" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                      >
+                        <ImageIcon size={13} /> Select Preset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, imageSourceMode: "file" }))}
+                        className={`btn-sm ${form.imageSourceMode === "file" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                      >
+                        <Upload size={13} /> Upload Image File
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, imageSourceMode: "url" }))}
+                        className={`btn-sm ${form.imageSourceMode === "url" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                      >
+                        <LinkIcon size={13} /> Web Image URL
+                      </button>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+                      <div style={{ width: 68, height: 68, borderRadius: "12px", background: "#ffffff", border: "2px dashed #0284c7", overflow: "hidden", position: "relative", flexShrink: 0 }}>
+                        {form.image ? (
+                          <Image src={form.image} alt="Preview" fill style={{ objectFit: "cover" }} sizes="68px" unoptimized />
+                        ) : (
+                          <Fish size={24} className="text-blue-600" />
+                        )}
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        {form.imageSourceMode === "preset" && (
+                          <select
+                            value={PRESET_IMAGES.some((p) => p.value === form.image) ? form.image : "/images/fish.png"}
+                            onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
+                            className="input-control"
+                          >
+                            {PRESET_IMAGES.map((preset) => (
+                              <option key={preset.value} value={preset.value}>
+                                {preset.label} ({preset.value})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {form.imageSourceMode === "file" && (
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageFileUpload}
+                            className="input-control"
+                            style={{ padding: "0.45rem" }}
+                          />
+                        )}
+                        {form.imageSourceMode === "url" && (
+                          <input
+                            type="url"
+                            placeholder="https://example.com/fish-photo.jpg"
+                            value={form.image.startsWith("data:") ? "" : form.image}
+                            onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
+                            className="input-control"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800 }}>
+                      <input
+                        type="checkbox"
+                        checked={form.isInStock}
+                        onChange={(e) => setForm((p) => ({ ...p, isInStock: e.target.checked }))}
+                      />
+                      In Stock on Storefront
+                    </label>
+
+                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800, color: "#d97706" }}>
+                      <input
+                        type="checkbox"
+                        checked={form.isTodaysSpecial}
+                        onChange={(e) => setForm((p) => ({ ...p, isTodaysSpecial: e.target.checked }))}
+                      />
+                      Show in Fresh Catch Carousel (Homepage)
+                    </label>
+                  </div>
+                </>
+              )}
+
+              {/* TAB 2: MATTER ABOUT THE FISH */}
+              {activeFormTab === "matter" && (
+                <>
+                  <div>
+                    <label style={{ fontSize: "0.84rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                      Card Short Description (Shown on Category &amp; Fresh Catch Cards)
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Short 1–2 line summary shown on the product card..."
+                      value={form.description}
+                      onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                       className="input-control"
-                      style={{ paddingLeft: "2rem" }}
                     />
                   </div>
-                  <div style={{ fontSize: "0.78rem", color: "#0284c7", marginTop: "0.25rem", fontWeight: 700 }}>
-                    Price = {formatINRRaw(editPricePerKgINR)} / kg
+
+                  <div>
+                    <label style={{ fontSize: "0.84rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
+                      Detailed Matter About This Fish (Catch Origin, Bone Profile, Taste &amp; Cooking Notes)
+                    </label>
+                    <textarea
+                      rows={5}
+                      placeholder="Write detailed matter about the fish — e.g., Caught off Visakhapatnam Fishing Harbour coast, firm white flesh with a single centre bone, mild sweet ocean taste, high Omega-3, ideal for tawa fry or Andhra pulusu..."
+                      value={form.matter}
+                      onChange={(e) => setForm((p) => ({ ...p, matter: e.target.value }))}
+                      className="input-control"
+                    />
+                    <span style={{ fontSize: "0.75rem", color: "#64748b", display: "block", marginTop: "0.35rem" }}>
+                      Displayed in the &ldquo;About This Catch&rdquo; panel when customers click the fish card on the userpage.
+                    </span>
                   </div>
-                </div>
+                </>
+              )}
 
-                <div>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                    Stock Available (KG)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={editStockKg}
-                    onChange={(e) => setEditStockKg(parseFloat(e.target.value) || 0)}
-                    className="input-control"
-                  />
-                </div>
-              </div>
+              {/* TAB 3: RECIPE VIDEO & HOW-TO-COOK GUIDE */}
+              {activeFormTab === "video" && (
+                <>
+                  <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                    <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.5rem", display: "block", color: "#0f172a" }}>
+                      Recipe / Catch Video (Userpage Item Details Video Player)
+                    </label>
+                    <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.85rem", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, videoSourceMode: "none", videoUrl: "" }))}
+                        className={`btn-sm ${form.videoSourceMode === "none" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem" }}
+                      >
+                        Use Step-by-Step Guide Stage
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, videoSourceMode: "file" }))}
+                        className={`btn-sm ${form.videoSourceMode === "file" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                      >
+                        <Upload size={13} /> Upload Video (MP4 / WebM)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, videoSourceMode: "url" }))}
+                        className={`btn-sm ${form.videoSourceMode === "url" ? "btn-primary" : "btn-secondary"}`}
+                        style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                      >
+                        <LinkIcon size={13} /> YouTube / Video URL
+                      </button>
+                    </div>
 
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
-                  Category
-                </label>
-                <select
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value as Product["category"])}
-                  className="input-control"
-                >
-                  <option value="fish">Fresh Fish</option>
-                  <option value="prawns">Prawns &amp; Shellfish</option>
-                  <option value="crabs">Crabs</option>
-                  <option value="special">Specialty Cut / Sashimi</option>
-                </select>
-              </div>
+                    {form.videoSourceMode === "file" && (
+                      <div>
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime"
+                          onChange={handleVideoFileUpload}
+                          className="input-control"
+                          style={{ padding: "0.45rem" }}
+                        />
+                        <span style={{ fontSize: "0.74rem", color: "#64748b", display: "block", marginTop: "4px" }}>
+                          Upload a cooking or filleting video clip (MP4/WebM, max 15 MB).
+                        </span>
+                      </div>
+                    )}
 
-              {/* Image Picker */}
-              {renderImagePicker(editImage, setEditImage, editImageSourceMode, setEditImageSourceMode)}
+                    {form.videoSourceMode === "url" && (
+                      <div>
+                        <input
+                          type="url"
+                          placeholder="https://www.youtube.com/watch?v=... or https://.../recipe.mp4"
+                          value={form.videoUrl.startsWith("data:") ? "" : form.videoUrl}
+                          onChange={(e) => setForm((p) => ({ ...p, videoUrl: e.target.value }))}
+                          className="input-control"
+                        />
+                        <span style={{ fontSize: "0.74rem", color: "#64748b", display: "block", marginTop: "4px" }}>
+                          Supports YouTube links or direct MP4/WebM URLs — plays directly inside Userpage&apos;s item modal.
+                        </span>
+                      </div>
+                    )}
 
-              <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.5rem" }}>
-                <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800 }}>
-                  <input
-                    type="checkbox"
-                    checked={editIsInStock}
-                    onChange={(e) => setEditIsInStock(e.target.checked)}
-                  />
-                  In Stock
-                </label>
+                    {form.videoSourceMode !== "none" && form.videoUrl && (
+                      <div style={{ marginTop: "0.85rem", borderRadius: "10px", overflow: "hidden", background: "#0f172a", aspectRatio: "16/9" }}>
+                        {youtubePreviewUrl ? (
+                          <iframe
+                            src={youtubePreviewUrl}
+                            title="Recipe Video Preview"
+                            style={{ width: "100%", height: "100%", border: "none" }}
+                            allowFullScreen
+                          />
+                        ) : (
+                          <video
+                            src={form.videoUrl}
+                            controls
+                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-                <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 800, color: "#d97706" }}>
-                  <input
-                    type="checkbox"
-                    checked={editIsTodaysSpecial}
-                    onChange={(e) => setEditIsTodaysSpecial(e.target.checked)}
-                  />
-                  Today&apos;s Special Feature
-                </label>
-              </div>
+                  {/* Custom How-to-Cook Guide Toggle & Editor */}
+                  <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.86rem", fontWeight: 800, color: "#0f172a", marginBottom: form.hasCustomRecipe ? "0.85rem" : 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={form.hasCustomRecipe}
+                        onChange={(e) => setForm((p) => ({ ...p, hasCustomRecipe: e.target.checked }))}
+                      />
+                      Customize How-to-Cook Recipe, Ingredients &amp; Steps for Userpage
+                    </label>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
-                <button type="button" className="btn-secondary" onClick={() => setEditingProduct(null)}>
+                    {form.hasCustomRecipe && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "0.65rem" }}>
+                          <div>
+                            <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Dish Title</label>
+                            <input
+                              type="text"
+                              value={form.dishTitle}
+                              onChange={(e) => setForm((p) => ({ ...p, dishTitle: e.target.value }))}
+                              className="input-control"
+                              style={{ padding: "0.45rem 0.65rem", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Best For</label>
+                            <input
+                              type="text"
+                              value={form.bestFor}
+                              onChange={(e) => setForm((p) => ({ ...p, bestFor: e.target.value }))}
+                              className="input-control"
+                              style={{ padding: "0.45rem 0.65rem", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 2fr", gap: "0.65rem" }}>
+                          <div>
+                            <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Prep Time</label>
+                            <input
+                              type="text"
+                              value={form.prepTime}
+                              onChange={(e) => setForm((p) => ({ ...p, prepTime: e.target.value }))}
+                              className="input-control"
+                              style={{ padding: "0.45rem 0.65rem", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Cook Time</label>
+                            <input
+                              type="text"
+                              value={form.cookTime}
+                              onChange={(e) => setForm((p) => ({ ...p, cookTime: e.target.value }))}
+                              className="input-control"
+                              style={{ padding: "0.45rem 0.65rem", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Ingredients (comma separated)</label>
+                            <input
+                              type="text"
+                              value={form.ingredientsText}
+                              onChange={(e) => setForm((p) => ({ ...p, ingredientsText: e.target.value }))}
+                              className="input-control"
+                              style={{ padding: "0.45rem 0.65rem", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span style={{ fontSize: "0.76rem", fontWeight: 800, color: "#0369a1" }}>Cooking Steps ({form.steps.length})</span>
+                            <button type="button" onClick={handleAddStep} className="btn-secondary btn-sm" style={{ padding: "0.25rem 0.6rem", fontSize: "0.74rem" }}>
+                              + Add Step
+                            </button>
+                          </div>
+                          {form.steps.map((st, idx) => (
+                            <div key={idx} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.6rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                                <span style={{ fontSize: "0.74rem", fontWeight: 900, color: "#0284c7" }}>#{idx + 1}</span>
+                                <input
+                                  type="text"
+                                  placeholder="Step title"
+                                  value={st.title}
+                                  onChange={(e) => handleStepChange(idx, "title", e.target.value)}
+                                  className="input-control"
+                                  style={{ padding: "0.35rem 0.55rem", fontSize: "0.8rem", flex: 1 }}
+                                />
+                                <input
+                                  type="number"
+                                  min={3}
+                                  max={60}
+                                  value={st.durationSec}
+                                  onChange={(e) => handleStepChange(idx, "durationSec", parseInt(e.target.value, 10) || 6)}
+                                  title="Duration (seconds)"
+                                  className="input-control"
+                                  style={{ padding: "0.35rem 0.45rem", fontSize: "0.8rem", width: "64px" }}
+                                />
+                                <span style={{ fontSize: "0.72rem", color: "#64748b" }}>sec</span>
+                                {form.steps.length > 1 && (
+                                  <button type="button" onClick={() => handleRemoveStep(idx)} className="btn-secondary btn-sm" style={{ padding: "0.25rem 0.45rem", color: "#dc2626" }}>
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                              <textarea
+                                rows={2}
+                                placeholder="Step instructions..."
+                                value={st.detail}
+                                onChange={(e) => handleStepChange(idx, "detail", e.target.value)}
+                                className="input-control"
+                                style={{ padding: "0.35rem 0.55rem", fontSize: "0.8rem" }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+                <button type="button" className="btn-secondary" onClick={closeModal}>
                   Cancel
                 </button>
-                <button type="submit" disabled={submittingEdit} className="btn-primary">
-                  {submittingEdit ? "Saving Changes..." : "Save Product Changes"}
+                <button type="submit" disabled={submitting} className="btn-primary">
+                  {submitting
+                    ? "Saving..."
+                    : modalMode === "edit"
+                    ? "Save Fish Changes"
+                    : "Add Fish Item"}
                 </button>
               </div>
             </form>

@@ -186,7 +186,7 @@ export default function DeliveryMatrix({
 
   const handleDelete = async (zone: DeliveryArea) => {
     if (zone.isBaseZone) {
-      alert("Base Zone (Jaalari Peta / Waltair Depot) cannot be deleted.");
+      alert("Base Zone (Fishing Harbour Depot) cannot be deleted.");
       return;
     }
     if (window.confirm(`Are you sure you want to remove delivery area "${zone.name}"?`)) {
@@ -212,13 +212,13 @@ export default function DeliveryMatrix({
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.75rem", flexWrap: "wrap", gap: "1rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-          <div style={{ width: 44, height: 44, borderRadius: "12px", background: "rgba(255,255,255,0.9)", display: "flex", alignItems: "center", justifyContent: "center", padding: "6px" }}>
-            <Image src="/images/fish.png" alt="Fish Logo" width={34} height={34} style={{ objectFit: "contain" }} />
+          <div style={{ width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+            <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
             <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Delivery Zone &amp; Distance Pricing Matrix</h2>
             <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
-              Manage Visakhapatnam popular areas with driving distance from Jaalari Peta / Waltair Depot (Origin).
+              Manage Visakhapatnam popular areas with driving distance from Fishing Harbour Depot (Origin).
             </p>
           </div>
         </div>
@@ -245,7 +245,7 @@ export default function DeliveryMatrix({
           <div>
             <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <Compass size={22} className="text-amber-500" />
-              Per-Kilometer Distance Rate (Jaalari Peta Origin)
+              Per-Kilometer Distance Rate (Fishing Harbour Origin)
             </h3>
 
             <form onSubmit={handleSaveGlobalConfig} style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
@@ -330,12 +330,12 @@ export default function DeliveryMatrix({
           <div>
             <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <Calculator size={22} className="text-blue-600" />
-              Distance Calculator Test (From Jaalari Peta)
+              Distance Calculator Test (From Fishing Harbour)
             </h3>
 
             <div style={{ background: "#f8fafc", padding: "1.25rem", borderRadius: "16px", border: "1px solid #e2e8f0", marginBottom: "1.25rem" }}>
               <label style={{ fontSize: "0.85rem", fontWeight: 800, marginBottom: "0.35rem", display: "block", color: "#334155" }}>
-                Enter Delivery Distance in KM from Jaalari Peta / Waltair Depot:
+                Enter Delivery Distance in KM from Fishing Harbour Depot:
               </label>
               <input
                 type="number"
@@ -361,7 +361,7 @@ export default function DeliveryMatrix({
           </div>
 
           <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "1rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-            <Check size={16} className="text-emerald-600" /> Depot Origin: Jaalari Peta / Waltair Depot, Visakhapatnam
+            <Check size={16} className="text-emerald-600" /> Depot Origin: Fishing Harbour Depot, Visakhapatnam
           </div>
         </div>
       </div>
@@ -629,7 +629,7 @@ export default function DeliveryMatrix({
 
           <div>
             <label style={{ fontSize: "0.82rem", fontWeight: 800, color: "#334155", marginBottom: "0.35rem", display: "block" }}>
-              Distance from Jaalari Peta (KM) *
+              Distance from Fishing Harbour (KM) *
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <input
@@ -699,7 +699,7 @@ export default function DeliveryMatrix({
           <thead>
             <tr>
               <th>Vizag Delivery Area / Landmark</th>
-              <th>Driving Distance from Jaalari Peta (KM)</th>
+              <th>Driving Distance from Fishing Harbour (KM)</th>
               <th>Per-KM Rate</th>
               <th>Total Delivery Fee (₹)</th>
               <th>Actions</th>
@@ -714,7 +714,7 @@ export default function DeliveryMatrix({
                     <span style={{ fontWeight: 900, color: "#0f172a", fontSize: "0.98rem" }}>{area.name}</span>
                     {area.isBaseZone && (
                       <span className="badge" style={{ background: "#ecfdf5", color: "#047857" }}>
-                        Jaalari Peta Base Depot
+                        Fishing Harbour Base Depot
                       </span>
                     )}
                   </div>
@@ -789,7 +789,7 @@ export default function DeliveryMatrix({
               </div>
 
               <div>
-                <label className="input-label">Driving Distance from Jaalari Peta (KM)</label>
+                <label className="input-label">Driving Distance from Fishing Harbour (KM)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -853,7 +853,7 @@ export default function DeliveryMatrix({
               </div>
 
               <div>
-                <label className="input-label">Driving Distance from Jaalari Peta (KM)</label>
+                <label className="input-label">Driving Distance from Fishing Harbour (KM)</label>
                 <input
                   type="number"
                   step="0.1"

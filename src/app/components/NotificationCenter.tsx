@@ -75,7 +75,7 @@ export default function NotificationCenter({
             <input
               type="text"
               required
-              placeholder="Your fresh catch of Yellowfin Tuna has just arrived at Jaalari Peta!"
+              placeholder="Your fresh catch of Yellowfin Tuna has just arrived at Fishing Harbour!"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="input-control"

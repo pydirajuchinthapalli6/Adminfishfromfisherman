@@ -71,7 +71,7 @@ export default function OrderManagement({
     window.open(`https://wa.me/${formattedPhone}?text=${encoded}`, "_blank");
   };
 
-  const ADMIN_WHATSAPP_NUMBER = "917569725147";
+  const ADMIN_WHATSAPP_NUMBER = "919032628352";
 
   const handleStatusChange = async (order: Order, nextStatus: OrderStatus, note?: string) => {
     setUpdatingId(order.id);
@@ -128,8 +128,8 @@ export default function OrderManagement({
       {/* Header Controls */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.75rem", flexWrap: "wrap", gap: "1rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-          <div style={{ width: 44, height: 44, borderRadius: "12px", background: "rgba(255,255,255,0.9)", display: "flex", alignItems: "center", justifyContent: "center", padding: "6px" }}>
-            <Image src="/images/fish.png" alt="Fish Logo" width={34} height={34} style={{ objectFit: "contain" }} />
+          <div style={{ width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+            <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
             <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Order Management &amp; Customer Updates</h2>
@@ -266,10 +266,10 @@ export default function OrderManagement({
                           </span>
                           <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
                             <span style={{ fontSize: "0.72rem", padding: "2px 6px", borderRadius: "5px", background: it.processingType === "cut" ? "#fef3c7" : "#e0f2fe", color: it.processingType === "cut" ? "#92400e" : "#0369a1", fontWeight: 800 }}>
-                              {it.processingType === "cut" ? "🔪 Cut" : "🐟 Whole"}
+                              {it.processingType === "cut" ? "Cut" : "Whole"}
                             </span>
                             <span style={{ fontSize: "0.72rem", padding: "2px 6px", borderRadius: "5px", background: it.packagingType === "ice" ? "#e0f2fe" : "#f1f5f9", color: it.packagingType === "ice" ? "#0369a1" : "#475569", fontWeight: 800 }}>
-                              {it.packagingType === "ice" ? "🧊 Ice Pack" : "📦 Normal"}
+                              {it.packagingType === "ice" ? "Ice Pack" : "Normal"}
                             </span>
                           </div>
                         </div>
@@ -285,6 +285,17 @@ export default function OrderManagement({
                     <div style={{ fontSize: "0.74rem", color: "#64748b", marginTop: "0.35rem", fontWeight: 700 }}>
                       {order.paymentMethod || "COD"}
                     </div>
+                    {order.rewardApplied && (
+                      <div
+                        title={order.rewardDetails || order.rewardTitle || "Loyalty Reward Applied"}
+                        style={{ fontSize: "0.68rem", color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "9999px", padding: "2px 7px", marginTop: "4px", display: "inline-block", fontWeight: 800 }}
+                      >
+                        {order.userOrderNumber ? `#${order.userOrderNumber} ` : ""}
+                        {order.rewardDiscountInr && order.rewardDiscountInr > 0
+                          ? `Reward (-₹${order.rewardDiscountInr})`
+                          : "Reward Item"}
+                      </div>
+                    )}
                   </td>
 
                   {/* Column 5: Status */}
@@ -380,7 +391,7 @@ export default function OrderManagement({
           <div className="modal-content" style={{ maxWidth: "680px", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <Image src="/images/fish.png" alt="Fish Logo" width={32} height={32} />
+                <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={32} height={32} style={{ borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />
                 <div>
                   <h3 style={{ fontSize: "1.3rem", fontWeight: 900 }}>
                     Order #{selectedOrder.id} — View Order Details
@@ -423,7 +434,7 @@ export default function OrderManagement({
                 <div>
                   <strong>Delivery Address:</strong> {selectedOrder.deliveryAddress}
                   <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.1rem" }}>
-                    Distance: <strong>{selectedOrder.deliveryDistanceKm} KM</strong> from Jaalari Peta / Waltair Depot
+                    Distance: <strong>{selectedOrder.deliveryDistanceKm} KM</strong> from Fishing Harbour Depot
                   </div>
                 </div>
               </div>
@@ -489,9 +500,12 @@ export default function OrderManagement({
               const modalProcessingFeeINR = selectedOrder.items.reduce((sum, i) => sum + (i.processingType === "cut" ? calculateSlabFee(i.quantityKg, 2, 20) : 0), 0);
               const modalPackagingFeeINR = selectedOrder.items.reduce((sum, i) => sum + (i.packagingType === "ice" ? calculateSlabFee(i.quantityKg, 2, 40) : calculateSlabFee(i.quantityKg, 2, 20)), 0);
               const modalDeliveryFeeINR = Math.round(selectedOrder.deliveryFee * USD_TO_INR);
-              const modalCalculatedGrandTotal = modalItemsSubtotalINR + modalProcessingFeeINR + modalPackagingFeeINR + modalDeliveryFeeINR;
+              const modalRewardDiscountINR = selectedOrder.rewardApplied ? Math.round(selectedOrder.rewardDiscountInr || 0) : 0;
+              const modalCalculatedGrandTotal = Math.max(0, modalItemsSubtotalINR + modalProcessingFeeINR + modalPackagingFeeINR + modalDeliveryFeeINR - modalRewardDiscountINR);
               const modalStoredGrandTotal = Math.round(selectedOrder.grandTotal * USD_TO_INR);
-              const modalGrandTotalINR = Math.max(modalCalculatedGrandTotal, modalStoredGrandTotal);
+              const modalGrandTotalINR = selectedOrder.rewardApplied
+                ? (modalStoredGrandTotal || modalCalculatedGrandTotal)
+                : Math.max(modalCalculatedGrandTotal, modalStoredGrandTotal);
 
               return (
                 <div style={{ background: "linear-gradient(135deg, #f0f9ff, #e0f2fe)", padding: "1.1rem", borderRadius: "14px", border: "1px solid #bae6fd", marginBottom: "1.25rem" }}>
@@ -511,6 +525,21 @@ export default function OrderManagement({
                     <span>Logistics &amp; Delivery Charge ({selectedOrder.deliveryDistanceKm} KM):</span>
                     <span style={{ fontWeight: 800 }}>{modalDeliveryFeeINR === 0 ? "Free" : `₹${modalDeliveryFeeINR.toLocaleString("en-IN")}`}</span>
                   </div>
+                  {selectedOrder.rewardApplied && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", marginBottom: "0.4rem", fontSize: "0.88rem", color: "#047857", background: "#ecfdf5", padding: "0.4rem 0.6rem", borderRadius: "8px", border: "1px solid #a7f3d0" }}>
+                      <div>
+                        <span style={{ fontWeight: 900 }}>{selectedOrder.rewardTitle || "Loyalty Reward"}</span>
+                        {selectedOrder.rewardDetails ? (
+                          <div style={{ fontSize: "0.78rem", color: "#065f46" }}>{selectedOrder.rewardDetails}</div>
+                        ) : null}
+                      </div>
+                      <span style={{ fontWeight: 900, whiteSpace: "nowrap" }}>
+                        {selectedOrder.rewardDiscountInr && selectedOrder.rewardDiscountInr > 0
+                          ? `-₹${selectedOrder.rewardDiscountInr.toLocaleString("en-IN")}`
+                          : "Free Item"}
+                      </span>
+                    </div>
+                  )}
                   <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #93c5fd", paddingTop: "0.5rem", fontSize: "1.2rem", fontWeight: 900, color: "#0284c7" }}>
                     <span>Grand Total Amount:</span>
                     <span>₹{modalGrandTotalINR.toLocaleString("en-IN")}</span>
@@ -549,7 +578,7 @@ export default function OrderManagement({
                 <button
                   className="btn-secondary btn-sm"
                   style={{ color: "#0369a1", borderColor: "#bae6fd", background: "#f0f9ff", padding: "0.5rem 0.9rem", fontSize: "0.85rem", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
-                  onClick={() => openWhatsAppPreview("917569725147", generateFullPinToPinWhatsAppText(selectedOrder))}
+                  onClick={() => openWhatsAppPreview("919032628352", generateFullPinToPinWhatsAppText(selectedOrder))}
                 >
                   📲 Pass Details to Admin WhatsApp
                 </button>

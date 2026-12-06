@@ -7,7 +7,13 @@ export const revalidate = 0;
 export async function GET() {
   try {
     const products = await d1DbService.getProducts();
-    return NextResponse.json(products);
+    return NextResponse.json(products, {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        Pragma: 'no-cache',
+        Expires: '0',
+      },
+    });
   } catch (error) {
     return NextResponse.json(
       { error: 'Failed to fetch products', details: String(error) },
@@ -29,12 +35,16 @@ export async function POST(req: Request) {
     const newProd = await d1DbService.addProduct({
       name: body.name,
       description: body.description || '',
+      matter: body.matter || '',
+      tag: body.tag || '',
       pricePerKg: Number(body.pricePerKg),
       stockKg: Number(body.stockKg || 0),
       isInStock: body.isInStock !== undefined ? Boolean(body.isInStock) : true,
       isTodaysSpecial: Boolean(body.isTodaysSpecial),
-      category: body.category || 'fish',
+      category: body.category || 'marine-fish',
       image: body.image || '/images/fish.png',
+      videoUrl: body.videoUrl || '',
+      recipe: body.recipe || undefined,
     });
 
     return NextResponse.json(newProd, { status: 201 });

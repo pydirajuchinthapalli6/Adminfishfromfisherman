@@ -1,5 +1,5 @@
 /* ============================================================
-   FISH FROM FISHERMAN — LUXURY OCEAN ADMIN PORTAL
+   BELLA CIAO SEAFOOODS — LUXURY OCEAN ADMIN PORTAL
    Premium Dark-Ocean Glassmorphism & High-Aesthetic UI
    ============================================================ */
 
@@ -173,16 +173,17 @@ html, body, *, *::before, *::after {
 }
 
 .admin-logo-frame {
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, rgba(0, 210, 255, 0.2), rgba(25, 118, 210, 0.4));
-  border: 1px solid rgba(0, 242, 254, 0.5);
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-glow-cyan);
-  padding: 5px;
+  box-shadow: 0 0 14px rgba(255, 213, 79, 0.22);
+  overflow: hidden;
+  padding: 0;
+  flex-shrink: 0;
 }
 
 .admin-logo-title {
@@ -842,7 +843,9 @@ input:checked + .toggle-slider:before {
   width: 84px;
   height: 84px;
   object-fit: contain;
-  filter: drop-shadow(0 4px 16px rgba(13, 110, 189, 0.4));
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 213, 79, 0.22);
   transition: transform 0.5s ease;
 }
 
@@ -971,11 +974,13 @@ input:checked + .toggle-slider:before {
 }
 
 .login-logo-glow {
-  width: 80px;
-  height: 80px;
+  width: 72px;
+  height: 72px;
   margin: 0 auto 1rem;
-  background: radial-gradient(circle, rgba(0, 210, 255, 0.25) 0%, transparent 70%);
+  background: transparent;
+  box-shadow: 0 0 20px rgba(255, 213, 79, 0.22);
   border-radius: 50%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1371,8 +1376,8 @@ input:checked + .toggle-slider:before {
   }
 
   .admin-logo-frame {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .kpi-grid {

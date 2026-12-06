@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       customerName: recipientName,
       customerPhone: recipientPhone,
       status: orderStatus as any,
-      message: customMessage || `Update regarding your Fish From Fisherman order.`,
+      message: customMessage || `Update regarding your Bella Ciao SeaFooods order.`,
       sentAt: new Date().toISOString(),
       channel: 'WhatsApp' as const,
     };

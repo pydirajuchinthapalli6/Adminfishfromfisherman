@@ -26,20 +26,20 @@ export default function AdminNavbar({
   return (
     <header className="admin-header">
       <div className="admin-header-inner">
-        {/* Brand Logo & Title with userpage Fish Icon */}
+        {/* Brand Logo & Title */}
         <div className="admin-logo-group">
           <div className="admin-logo-frame">
             <Image
-              src="/images/fish.png"
-              alt="Fish From Fisherman Logo"
-              width={38}
-              height={38}
-              style={{ objectFit: "contain" }}
+              src="/images/bella_ciao_circle.png"
+              alt="Bella Ciao SeaFooods Logo"
+              width={40}
+              height={40}
+              style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }}
               priority
             />
           </div>
           <div className="admin-logo-title">
-            <span>FISH FROM FISHERMAN</span>
+            <span>BELLA CIAO SEAFOOODS</span>
           </div>
         </div>
 

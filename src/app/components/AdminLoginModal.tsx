@@ -60,14 +60,15 @@ export default function AdminLoginModal({ onLoginSuccess }: AdminLoginModalProps
         <div className="login-logo-container">
           <div className="login-logo-glow">
             <Image
-              src="/images/fish.png"
-              alt="Fish From Fisherman Logo"
-              width={64}
-              height={64}
+              src="/images/bella_ciao_circle.png"
+              alt="Bella Ciao SeaFooods Logo"
+              width={72}
+              height={72}
+              style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }}
               priority
             />
           </div>
-          <h2 className="login-title">FISH FROM FISHERMAN</h2>
+          <h2 className="login-title">BELLA CIAO SEAFOOODS</h2>
           <p className="login-subtitle">ADMIN CONTROL PORTAL LOG IN</p>
         </div>
 

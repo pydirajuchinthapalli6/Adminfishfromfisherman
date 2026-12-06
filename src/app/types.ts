@@ -1,15 +1,77 @@
 // ===== Types aligned with Customer Portal (userpage) =====
 
+export type ProductCategory =
+  | 'crabs'
+  | 'prawns'
+  | 'marine-fish'
+  | 'freshwater-fish'
+  | 'fillets-steaks'
+  | 'dry-fish'
+  | 'lobsters'
+  | 'fish'
+  | 'special';
+
+export interface ProductRecipeStep {
+  title: string;
+  detail: string;
+  durationSec: number;
+}
+
+export interface ProductRecipe {
+  dishTitle: string;
+  prepTime: string;
+  cookTime: string;
+  bestFor: string;
+  ingredients: string[];
+  steps: ProductRecipeStep[];
+}
+
+export const USERPAGE_CATEGORIES: { id: Exclude<ProductCategory, 'fish' | 'special'>; label: string }[] = [
+  { id: 'crabs', label: 'Crabs' },
+  { id: 'prawns', label: 'Prawns' },
+  { id: 'marine-fish', label: 'Marine Fish' },
+  { id: 'freshwater-fish', label: 'Freshwater Fish' },
+  { id: 'fillets-steaks', label: 'Fillets & Steaks' },
+  { id: 'dry-fish', label: 'Dry Fish' },
+  { id: 'lobsters', label: 'Lobsters' },
+];
+
+export function normalizeCategoryId(cat?: string): Exclude<ProductCategory, 'fish' | 'special'> {
+  switch (cat) {
+    case 'crabs':
+      return 'crabs';
+    case 'prawns':
+      return 'prawns';
+    case 'freshwater-fish':
+      return 'freshwater-fish';
+    case 'fillets-steaks':
+    case 'special':
+      return 'fillets-steaks';
+    case 'dry-fish':
+      return 'dry-fish';
+    case 'lobsters':
+      return 'lobsters';
+    case 'marine-fish':
+    case 'fish':
+    default:
+      return 'marine-fish';
+  }
+}
+
 export interface Product {
   id: string;
   name: string;
   description: string;
+  matter?: string;
+  tag?: string;
   pricePerKg: number;
-  stockKg: number;
+  stockKg?: number;
   isInStock: boolean;
   isTodaysSpecial: boolean;
-  category: 'fish' | 'prawns' | 'crabs' | 'special';
+  category: ProductCategory;
   image?: string;
+  videoUrl?: string;
+  recipe?: ProductRecipe;
   updatedAt?: string;
 }
 
@@ -53,6 +115,30 @@ export interface VerificationLogEntry {
   loggedAt: string;
 }
 
+export interface UserAccount {
+  id: string;
+  phone: string;
+  name?: string;
+  address?: string;
+  orderCount: number;
+  createdAt: string;
+}
+
+export interface RewardConfig {
+  enabled: boolean;
+  orderInterval: number;
+  title: string;
+  description: string;
+  discountType: 'percentage' | 'flat' | 'free_item';
+  discountValue: number;
+  rewardItemId?: string;
+  rewardItemName?: string;
+  rewardItemQuantity?: string;
+  rewardItemImage?: string;
+  offerBadge?: string;
+  updatedAt?: string;
+}
+
 export interface Order {
   id: string;
   customerName: string;
@@ -68,6 +154,12 @@ export interface Order {
   specialInstructions?: string;
   fulfillmentTier: FulfillmentTier;
   scheduledDeliveryTime: string;
+  userId?: string;
+  userOrderNumber?: number;
+  rewardApplied?: boolean;
+  rewardTitle?: string;
+  rewardDetails?: string;
+  rewardDiscountInr?: number;
   verificationLogs: VerificationLogEntry[];
   notificationLogs: CustomerNotificationLog[];
   createdAt: string;

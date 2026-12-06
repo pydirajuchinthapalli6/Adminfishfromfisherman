@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import AdminNavbar, { AdminTab } from "./components/AdminNavbar";
 import DashboardOverview from "./components/DashboardOverview";
@@ -8,9 +8,10 @@ import OrderManagement from "./components/OrderManagement";
 import InventoryManagement from "./components/InventoryManagement";
 import DeliveryMatrix from "./components/DeliveryMatrix";
 import NotificationCenter from "./components/NotificationCenter";
+import RewardSettings from "./components/RewardSettings";
 import AdminLoginModal from "./components/AdminLoginModal";
 import AdminSecuritySettings from "./components/AdminSecuritySettings";
-import { Product, Order, OrderStatus, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary } from "./types";
+import { Product, Order, OrderStatus, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, RewardConfig } from "./types";
 
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
@@ -25,7 +26,7 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [deliveryAreas, setDeliveryAreas] = useState<DeliveryArea[]>([]);
   const [pricingConfig, setPricingConfig] = useState<GlobalDeliveryPricingConfig>({
-    portName: "Jaalari Peta Fishing Harbour, Visakhapatnam",
+    portName: "Fishing Harbour, Visakhapatnam",
     baseKm: 3,
     baseFee: 54,
     perKmFee: 8.5,
@@ -37,6 +38,17 @@ export default function AdminDashboardPage() {
   });
   const [logs, setLogs] = useState<CustomerNotificationLog[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [rewardConfig, setRewardConfig] = useState<RewardConfig>({
+    enabled: true,
+    orderInterval: 5,
+    title: "5th Order Loyalty Reward",
+    description: "Congratulations! As a thank-you for your 5th order, you unlocked 15% OFF on catch items.",
+    discountType: "percentage",
+    discountValue: 15,
+    offerBadge: "15% OFF • 5th Order Reward",
+  });
+  const productsMutationSeqRef = useRef(0);
+  const pendingProductMutationsRef = useRef(0);
 
   // Check authentication session on mount
   const checkAuthSession = useCallback(async () => {
@@ -130,18 +142,22 @@ export default function AdminDashboardPage() {
 
   // Fetch live state from backend API
   const fetchAllData = useCallback(async () => {
+    const prodSeqAtStart = productsMutationSeqRef.current;
     try {
       const t = Date.now();
       const fetchOpts: RequestInit = { cache: "no-store", headers: { "Cache-Control": "no-cache" } };
-      const [prodData, ordData, delData, anaData, logData] = await Promise.all([
+      const [prodData, ordData, delData, anaData, logData, rewData] = await Promise.all([
         safeFetchJson<Product[]>(`/api/products?_t=${t}`, fetchOpts),
         safeFetchJson<Order[]>(`/api/orders?_t=${t}`, fetchOpts),
         safeFetchJson<{ areas?: DeliveryArea[]; config?: GlobalDeliveryPricingConfig }>(`/api/delivery-zones?_t=${t}`, fetchOpts),
         safeFetchJson<AnalyticsSummary>(`/api/analytics?_t=${t}`, fetchOpts),
         safeFetchJson<CustomerNotificationLog[]>(`/api/whatsapp?_t=${t}`, fetchOpts),
+        safeFetchJson<RewardConfig>(`/api/rewards?_t=${t}`, fetchOpts),
       ]);
 
-      if (prodData) setProducts(prodData);
+      if (prodData && pendingProductMutationsRef.current === 0 && productsMutationSeqRef.current === prodSeqAtStart) {
+        setProducts(prodData);
+      }
       if (ordData) setOrders(ordData);
       if (delData) {
         if (delData.areas) setDeliveryAreas(delData.areas);
@@ -149,6 +165,7 @@ export default function AdminDashboardPage() {
       }
       if (anaData) setAnalytics(anaData);
       if (logData) setLogs(logData);
+      if (rewData) setRewardConfig(rewData);
     } catch {
       // Silently handle any unexpected errors
     } finally {
@@ -193,8 +210,19 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Product Handlers
+  const refreshAnalyticsInBackground = useCallback(() => {
+    safeFetchJson<AnalyticsSummary>(`/api/analytics?_t=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" },
+    }).then((anaData) => {
+      if (anaData) setAnalytics(anaData);
+    });
+  }, []);
+
+  // Product Handlers (optimistic UI updates + targeted state sync)
   const handleAddProduct = async (newProd: Omit<Product, "id" | "updatedAt">) => {
+    productsMutationSeqRef.current += 1;
+    pendingProductMutationsRef.current += 1;
     try {
       const res = await fetch("/api/products", {
         method: "POST",
@@ -202,14 +230,29 @@ export default function AdminDashboardPage() {
         body: JSON.stringify(newProd),
       });
       if (res.ok) {
-        await fetchAllData();
+        const created: Product = await res.json();
+        setProducts((prev) =>
+          [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+        );
+        refreshAnalyticsInBackground();
       }
     } catch (err) {
       console.error("Error adding product:", err);
+    } finally {
+      pendingProductMutationsRef.current = Math.max(0, pendingProductMutationsRef.current - 1);
     }
   };
 
   const handleUpdateProduct = async (id: string, updates: Partial<Product>) => {
+    const mutationSeq = ++productsMutationSeqRef.current;
+    pendingProductMutationsRef.current += 1;
+    const previousProduct = products.find((p) => p.id === id);
+
+    // Optimistic UI update so toggles (e.g. Add to Fresh Catch / In Stock) react instantaneously
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p))
+    );
+
     try {
       const res = await fetch("/api/products", {
         method: "PUT",
@@ -217,21 +260,47 @@ export default function AdminDashboardPage() {
         body: JSON.stringify({ id, ...updates }),
       });
       if (res.ok) {
-        await fetchAllData();
+        const updated: Product = await res.json();
+        if (productsMutationSeqRef.current === mutationSeq) {
+          setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+        }
+        if (updates.isInStock !== undefined || updates.isTodaysSpecial !== undefined) {
+          refreshAnalyticsInBackground();
+        }
+      } else if (previousProduct && productsMutationSeqRef.current === mutationSeq) {
+        setProducts((prev) => prev.map((p) => (p.id === id ? previousProduct : p)));
       }
     } catch (err) {
       console.error("Error updating product:", err);
+      if (previousProduct && productsMutationSeqRef.current === mutationSeq) {
+        setProducts((prev) => prev.map((p) => (p.id === id ? previousProduct : p)));
+      }
+    } finally {
+      pendingProductMutationsRef.current = Math.max(0, pendingProductMutationsRef.current - 1);
     }
   };
 
   const handleDeleteProduct = async (id: string) => {
+    const mutationSeq = ++productsMutationSeqRef.current;
+    pendingProductMutationsRef.current += 1;
+    const snapshot = products;
+
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+
     try {
       const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" });
       if (res.ok) {
-        await fetchAllData();
+        refreshAnalyticsInBackground();
+      } else if (productsMutationSeqRef.current === mutationSeq) {
+        setProducts(snapshot);
       }
     } catch (err) {
       console.error("Error deleting product:", err);
+      if (productsMutationSeqRef.current === mutationSeq) {
+        setProducts(snapshot);
+      }
+    } finally {
+      pendingProductMutationsRef.current = Math.max(0, pendingProductMutationsRef.current - 1);
     }
   };
 
@@ -310,6 +379,23 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Reward Settings Handler
+  const handleUpdateRewardConfig = async (updates: Partial<RewardConfig>) => {
+    try {
+      const res = await fetch("/api/rewards", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (res.ok) {
+        const updated: RewardConfig = await res.json();
+        setRewardConfig(updated);
+      }
+    } catch (err) {
+      console.error("Error updating reward settings:", err);
+    }
+  };
+
   const pendingOrdersCount = orders.filter((o) => o.status === "pending_verification").length;
 
   return (
@@ -351,8 +437,8 @@ export default function AdminDashboardPage() {
               </div>
               <div className="intro-logo-glow">
                 <Image
-                  src="/images/fish.png"
-                  alt="Fish From Fisherman Logo"
+                  src="/images/bella_ciao_circle.png"
+                  alt="Bella Ciao SeaFooods Logo"
                   width={84}
                   height={84}
                   className="intro-logo-img"
@@ -360,11 +446,11 @@ export default function AdminDashboardPage() {
                 />
               </div>
               <h1 className="intro-brand-title">
-                <span className="part1">FISH FROM</span>{" "}
-                <span className="part2">FISHERMAN</span>
+                <span className="part1">BELLA CIAO</span>{" "}
+                <span className="part2">SEAFOOODS</span>
               </h1>
               <p className="intro-tagline">
-                DIRECTLY FROM FISHERMAN • LIVE ADMIN DASHBOARD
+                FRESH FROM THE OCEAN TO YOUR PLATE • LIVE ADMIN DASHBOARD
               </p>
               <div className="intro-enter-badge">
                 <span className="intro-status-text">INITIALIZING ADMIN CONTROL SYSTEM</span>
@@ -463,14 +549,22 @@ export default function AdminDashboardPage() {
             )}
 
             {activeTab === "delivery" && (
-              <DeliveryMatrix
-                deliveryAreas={deliveryAreas}
-                pricingConfig={pricingConfig}
-                onUpdateDeliveryConfig={handleUpdateDeliveryConfig}
-                onUpdateZone={handleUpdateZone}
-                onAddZone={handleAddZone}
-                onDeleteZone={handleDeleteZone}
-              />
+              <>
+                <DeliveryMatrix
+                  deliveryAreas={deliveryAreas}
+                  pricingConfig={pricingConfig}
+                  onUpdateDeliveryConfig={handleUpdateDeliveryConfig}
+                  onUpdateZone={handleUpdateZone}
+                  onAddZone={handleAddZone}
+                  onDeleteZone={handleDeleteZone}
+                />
+                <RewardSettings
+                  key={rewardConfig.updatedAt || "default"}
+                  rewardConfig={rewardConfig}
+                  products={products}
+                  onUpdateRewardConfig={handleUpdateRewardConfig}
+                />
+              </>
             )}
 
             {activeTab === "notifications" && (

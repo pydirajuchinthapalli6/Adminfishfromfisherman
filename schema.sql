@@ -6,12 +6,16 @@ CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
+    matter TEXT,
+    tag TEXT,
     price_per_kg REAL NOT NULL,
     stock_kg REAL NOT NULL DEFAULT 0,
     is_in_stock INTEGER NOT NULL DEFAULT 1,
     is_todays_special INTEGER NOT NULL DEFAULT 0,
-    category TEXT DEFAULT 'fish',
+    category TEXT DEFAULT 'marine-fish',
     image TEXT,
+    video_url TEXT,
+    recipe_json TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -55,7 +59,42 @@ CREATE TABLE IF NOT EXISTS orders (
     special_instructions TEXT,
     fulfillment_tier TEXT NOT NULL DEFAULT 'general_order',
     scheduled_delivery_time TEXT,
+    user_id TEXT,
+    user_order_number INTEGER,
+    reward_applied INTEGER NOT NULL DEFAULT 0,
+    reward_title TEXT,
+    reward_details TEXT,
+    reward_discount_inr REAL NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- 5. Users Table (Phone + Password Authentication & 5th Order Tracking)
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    phone TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT,
+    address TEXT,
+    order_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- 6. Reward Configuration Table
+CREATE TABLE IF NOT EXISTS reward_config (
+    id TEXT PRIMARY KEY DEFAULT 'global',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    order_interval INTEGER NOT NULL DEFAULT 5,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    discount_type TEXT NOT NULL DEFAULT 'percentage',
+    discount_value REAL NOT NULL DEFAULT 15,
+    reward_item_id TEXT,
+    reward_item_name TEXT,
+    reward_item_quantity TEXT,
+    reward_item_image TEXT,
+    offer_badge TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -75,4 +114,6 @@ CREATE TABLE IF NOT EXISTS notification_logs (
 -- Optimization Indexes
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_notification_order_id ON notification_logs(order_id);
+CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);

@@ -1,8 +1,9 @@
-import { Product, Order, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, USD_TO_INR } from '../types';
+import { Product, Order, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, USD_TO_INR, UserAccount, RewardConfig } from '../types';
 import { generateFullPinToPinWhatsAppText, getStatusNotificationMessage } from './notifications';
+import { DEFAULT_REWARD_CONFIG, normalizePhone, hashPassword, verifyPassword, computeRewardForOrder } from './userAuth';
 
 // ============================================================
-// FISH FROM FISHERMAN — CENTRAL DATABASE STORE
+// BELLA CIAO SEAFOOODS — CENTRAL DATABASE STORE
 // Connects to PostgreSQL / MongoDB when DATABASE_URL is set in .env
 // Falls back to in-memory persistent store for instant execution
 // ============================================================
@@ -20,47 +21,68 @@ const initialProducts: Product[] = [
   {
     id: "prod-tuna",
     name: "Fresh Yellowfin Tuna",
+    tag: "Boat Fresh",
     description: "Caught daily in the deep waters of the Bay of Bengal. Rich in flavor, perfect for steaks or sashimi.",
+    matter: "Wild-caught offshore Yellowfin Tuna landed fresh each afternoon at Fishing Harbour. Lean, firm ruby-red loins with zero muddy aftertaste—high in natural Omega-3 fatty acids and protein.",
     pricePerKg: 24.5,
     stockKg: 45,
     isInStock: true,
     isTodaysSpecial: true,
-    category: 'fish',
+    category: 'marine-fish',
     image: "/images/tuna.png",
+    recipe: {
+      dishTitle: "Pepper-Crusted Seared Yellowfin Tuna",
+      prepTime: "10 mins",
+      cookTime: "6 mins",
+      bestFor: "High-Heat Sear, Grill & Sashimi",
+      ingredients: ["Yellowfin Tuna Steaks", "Crushed Black Pepper", "Sea Salt", "Sesame / Olive Oil", "Soy & Lime Dressing", "Fresh Coriander"],
+      steps: [
+        { title: "Pat Steaks Bone-Dry", detail: "Blot tuna steaks with kitchen paper and brush lightly with sesame oil and coarse black pepper.", durationSec: 6 },
+        { title: "Searing Hot Skillet", detail: "Heat cast-iron skillet until shimmering; sear tuna 60–90 seconds per side so edges turn crisp.", durationSec: 7 },
+        { title: "Rest & Slice Across Grain", detail: "Transfer to board for 2 minutes, then slice into thick medallions against the grain.", durationSec: 8 },
+        { title: "Drizzle Citrus Soy", detail: "Finish with lime juice, soy glaze, and toasted sesame seeds before serving.", durationSec: 7 },
+      ],
+    },
     updatedAt: new Date().toISOString(),
   },
   {
     id: "prod-salmon",
     name: "Atlantic Salmon Fillet",
+    tag: "Today's Special",
     description: "Sashimi-grade, skin-on fresh salmon fillet. High omega-3 content for a healthy meal.",
+    matter: "Cold-chain air-chilled Atlantic Salmon fillet with delicate silver skin and rich marbling. Pin-boned cleanly for crisp pan-searing, oven baking, or homemade poke bowls.",
     pricePerKg: 19.99,
     stockKg: 30,
     isInStock: true,
-    isTodaysSpecial: false,
-    category: 'special',
+    isTodaysSpecial: true,
+    category: 'fillets-steaks',
     image: "/images/salmon.png",
     updatedAt: new Date().toISOString(),
   },
   {
     id: "prod-snapper",
     name: "Red Snapper",
+    tag: "Marine Catch",
     description: "Whole red snapper. Sweet, mild flavor with firm texture. Great for grilling or curry.",
+    matter: "Reef-caught Bay of Bengal Red Snapper prized for its moist, flaky pearl-white meat and delicate sweetness. Holds shape beautifully in Andhra tamarind pulusu or banana-leaf grill.",
     pricePerKg: 14.5,
     stockKg: 20,
     isInStock: true,
     isTodaysSpecial: false,
-    category: 'fish',
+    category: 'marine-fish',
     image: "/images/snapper.png",
     updatedAt: new Date().toISOString(),
   },
   {
     id: "prod-prawns",
     name: "Jumbo Tiger Prawns",
+    tag: "Bestseller",
     description: "Freshly harvested prawns, sweet and crunchy. Ideal for butter garlic or Vizag-style masala.",
+    matter: "Wild coastal Jumbo Tiger Prawns sorted fresh off day-boats. Crisp, snappy bite with natural sweetness—available whole or tail-on deveined.",
     pricePerKg: 28.0,
     stockKg: 15,
     isInStock: true,
-    isTodaysSpecial: false,
+    isTodaysSpecial: true,
     category: 'prawns',
     image: "/images/prawns.png",
     updatedAt: new Date().toISOString(),
@@ -68,19 +90,133 @@ const initialProducts: Product[] = [
   {
     id: "prod-cod",
     name: "Pacific Cod Fillet",
+    tag: "Boneless",
     description: "Flaky white fish with a mild, clean flavor profile. Sourced sustainably, perfect for frying.",
+    matter: "100% boneless, skinless Pacific Cod fillet with snow-white large flakes and clean mild sweetness—an all-time favorite for crisp batter fry and butter-herb roasting.",
     pricePerKg: 16.5,
     stockKg: 25,
     isInStock: true,
     isTodaysSpecial: false,
-    category: 'fish',
+    category: 'fillets-steaks',
     image: "/images/cod.png",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-crab-blue",
+    name: "Blue Swimmer Crab (Whole)",
+    tag: "Fresh Catch",
+    description: "Sweet, tender coastal crab meat ideal for spicy Vizag crab masala or pepper roast.",
+    matter: "Fresh coastal Blue Swimmer Crabs harvested daily near Visakhapatnam estuary waters. Thin shells pack generous sweet lump meat and rich claw juiciness.",
+    pricePerKg: 480 / USD_TO_INR,
+    stockKg: 18,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'crabs',
+    image: "/images/crabs.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-mud-crab",
+    name: "Mud Crab (Cleaned & Halved)",
+    tag: "Popular",
+    description: "Meaty live-caught mud crab halved and de-gilled for effortless rich curries.",
+    matter: "Live-caught mangrove Mud Crabs scrubbed clean, de-gilled, and halved by our harbour cutters so thick pepper-garlic gravies coat every sweet claw.",
+    pricePerKg: 690 / USD_TO_INR,
+    stockKg: 12,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'crabs',
+    image: "/images/mud-crab.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-butterfly-prawns",
+    name: "Butterfly Garlic-Ready Prawns",
+    tag: "Zero Waste",
+    description: "Deveined, tail-on butterfly prawns ready for pan-searing, grilling, or golden fry.",
+    matter: "Hand-butterflied and deveined sea prawns with the tail shell intact for easy pickup—zero prep waste and cook in under 6 minutes.",
+    pricePerKg: 580 / USD_TO_INR,
+    stockKg: 22,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'prawns',
+    image: "/images/butterfly-prawns.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-seer",
+    name: "Seer Fish / Vanjaram Steaks",
+    tag: "Chef's Pick",
+    description: "Single-bone firm kingfish steaks prized across Andhra homes for tawa fry and pulusu.",
+    matter: "Centre-cut Visakhapatnam Vanjaram (Seer Fish) steaks with a single central bone and rich meaty texture that holds bold spices during high-heat tawa searing.",
+    pricePerKg: 780 / USD_TO_INR,
+    stockKg: 20,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'marine-fish',
+    image: "/images/seer-fish.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-pomfret",
+    name: "Silver Pomfret (Whole Cleaned)",
+    tag: "Harbour Favorite",
+    description: "Buttery, melt-in-mouth flatfish gutted and scaled for stuffed fry or tandoor.",
+    matter: "Single-bone Silver Pomfret with delicate buttery white flesh—cleaned, gutted, and scored for coastal masala marinade or whole tandoori roast.",
+    pricePerKg: 720 / USD_TO_INR,
+    stockKg: 16,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'marine-fish',
+    image: "/images/pomfret.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-rohu",
+    name: "Rohu Curry Cuts (Bengali Cut)",
+    tag: "Daily Fresh",
+    description: "Soft, flaky freshwater cuts trimmed for traditional mustard, tomato, or gongura curries.",
+    matter: "Freshwater Rohu neatly cut into even Bengali curry pieces—tender, juicy flesh that absorbs tangy tamarind and mustard gravies effortlessly.",
+    pricePerKg: 260 / USD_TO_INR,
+    stockKg: 35,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'freshwater-fish',
+    image: "/images/freshwater-fish.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-dry-anchovies",
+    name: "Sun-Dried Nethallu (Anchovies)",
+    tag: "Coastal Special",
+    description: "Sand-free sun-dried anchovies — crisp and savory for classic Andhra fry and rasam.",
+    matter: "Hygienically elevated-rack sun-dried coastal Nethallu (Anchovies) sorted free of coastal sand and shells for aromatic crispy garlic roast.",
+    pricePerKg: 260 / USD_TO_INR,
+    stockKg: 40,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'dry-fish',
+    image: "/images/dry-fish.jpg",
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "prod-lobster-whole",
+    name: "Spiny Rock Lobster (Whole)",
+    tag: "Premium",
+    description: "Whole coastal rock lobster with rich, sweet tail and claw meat for gourmet feasts.",
+    matter: "Live-landed Bay of Bengal Spiny Rock Lobster packed chilled in thermal ice—luxuriously sweet tail meat suited for garlic-herb broiling or charcoal grilling.",
+    pricePerKg: 1290 / USD_TO_INR,
+    stockKg: 10,
+    isInStock: true,
+    isTodaysSpecial: false,
+    category: 'lobsters',
+    image: "/images/lobster-whole.jpg",
     updatedAt: new Date().toISOString(),
   },
 ];
 
 const initialDeliveryAreas: DeliveryArea[] = [
-  { id: 'zone-0', name: 'Jaalari Peta / Waltair Depot (Base)', distanceKm: 0, fee: 0, perKmRate: 0, isBaseZone: true },
+  { id: 'zone-0', name: 'Fishing Harbour Depot (Base)', distanceKm: 0, fee: 0, perKmRate: 0, isBaseZone: true },
   { id: 'zone-1', name: "Lawson's Bay Colony", distanceKm: 2, fee: 20, perKmRate: 10 },
   { id: 'zone-2', name: 'Pedda Waltair / AU Campus', distanceKm: 2.5, fee: 25, perKmRate: 10 },
   { id: 'zone-3', name: 'Beach Road / Pandurangapuram', distanceKm: 3, fee: 30, perKmRate: 10 },
@@ -115,7 +251,7 @@ const initialDeliveryAreas: DeliveryArea[] = [
 ];
 
 const initialPricingConfig: GlobalDeliveryPricingConfig = {
-  portName: "Jaalari Peta, Visakhapatnam",
+  portName: "Fishing Harbour, Visakhapatnam",
   baseKm: 1,
   baseFee: 0,
   perKmFee: 10,
@@ -153,7 +289,7 @@ const initialOrders: Order[] = [
         customerName: "Ramesh Varma",
         customerPhone: "+91 98480 12345",
         status: "pending_verification",
-        message: "Your order #ord-vzg801 has been received at Jaalari Peta port! We are reviewing fresh boat arrivals.",
+        message: "Your order #ord-vzg801 has been received at Fishing Harbour port! We are reviewing fresh boat arrivals.",
         sentAt: new Date(Date.now() - 3600000).toISOString(),
         channel: "WhatsApp",
       }
@@ -219,7 +355,7 @@ const initialOrders: Order[] = [
         customerName: "Srinivas K.",
         customerPhone: "+91 94401 55443",
         status: "out_for_delivery",
-        message: "🚚 OUT FOR DELIVERY! Driver Prasad (+91 98480 00111) is en route with your fresh Red Snapper from Jaalari Peta.",
+        message: "🚚 OUT FOR DELIVERY! Driver Prasad (+91 98480 00111) is en route with your fresh Red Snapper from Fishing Harbour.",
         sentAt: new Date(Date.now() - 900000).toISOString(),
         channel: "WhatsApp",
       }
@@ -252,7 +388,7 @@ const initialOrders: Order[] = [
         customerName: "Anitha Devi",
         customerPhone: "+91 98662 33221",
         status: "delivered",
-        message: "✅ DELIVERED! Thank you for ordering from Fish From Fisherman. Enjoy your fresh seafood!",
+        message: "✅ DELIVERED! Thank you for ordering from Bella Ciao SeaFooods. Enjoy your fresh seafood!",
         sentAt: new Date(Date.now() - 300000).toISOString(),
         channel: "WhatsApp",
       }
@@ -262,12 +398,18 @@ const initialOrders: Order[] = [
   }
 ];
 
+interface StoredUserRecord extends UserAccount {
+  passwordHash: string;
+}
+
 // Global in-memory storage singleton
 class Database {
   private products: Product[] = [...initialProducts];
   private orders: Order[] = [...initialOrders];
   private deliveryAreas: DeliveryArea[] = [...initialDeliveryAreas];
   private pricingConfig: GlobalDeliveryPricingConfig = { ...initialPricingConfig };
+  private rewardConfig: RewardConfig = { ...DEFAULT_REWARD_CONFIG };
+  private users: StoredUserRecord[] = [];
   private notificationLogs: CustomerNotificationLog[] = [
     ...initialOrders.flatMap(o => o.notificationLogs)
   ];
@@ -282,9 +424,6 @@ class Database {
   }
 
   addProduct(newProduct: Omit<Product, 'id' | 'updatedAt'>): Product {
-    if (newProduct.isTodaysSpecial) {
-      this.products.forEach(p => { p.isTodaysSpecial = false; });
-    }
     const product: Product = {
       ...newProduct,
       id: `prod-${Date.now().toString(36)}`,
@@ -297,11 +436,6 @@ class Database {
   updateProduct(id: string, updates: Partial<Product>): Product | undefined {
     const idx = this.products.findIndex(p => p.id === id);
     if (idx === -1) return undefined;
-    if (updates.isTodaysSpecial) {
-      this.products.forEach(p => {
-        p.isTodaysSpecial = false;
-      });
-    }
     this.products[idx] = {
       ...this.products[idx],
       ...updates,
@@ -326,6 +460,35 @@ class Database {
   }
 
   createOrder(orderData: Partial<Order>): Order {
+    const normalizedPhone = normalizePhone(orderData.customerPhone || "");
+    const matchedUser =
+      (orderData.userId && this.users.find((u) => u.id === orderData.userId)) ||
+      (normalizedPhone ? this.users.find((u) => u.phone === normalizedPhone) : undefined);
+
+    let userOrderNumber = orderData.userOrderNumber;
+    let rewardResult: ReturnType<typeof computeRewardForOrder> = {
+      rewardApplied: false,
+      rewardDiscountInr: 0,
+      rewardDiscountUsd: 0,
+    };
+
+    if (matchedUser) {
+      matchedUser.orderCount += 1;
+      if (orderData.customerName && !matchedUser.name) matchedUser.name = orderData.customerName;
+      if (orderData.deliveryAddress && !matchedUser.address) matchedUser.address = orderData.deliveryAddress;
+      userOrderNumber = matchedUser.orderCount;
+      rewardResult = computeRewardForOrder(
+        userOrderNumber,
+        orderData.itemsTotal || 0,
+        this.rewardConfig
+      );
+    }
+
+    const baseGrandTotal = orderData.grandTotal || 0;
+    const finalGrandTotal = orderData.rewardApplied
+      ? baseGrandTotal
+      : Math.max(0, baseGrandTotal - rewardResult.rewardDiscountUsd);
+
     const newOrder: Order = {
       id: orderData.id || `ord-${Date.now().toString(36).slice(-6)}`,
       customerName: orderData.customerName || "Valued Customer",
@@ -334,13 +497,19 @@ class Database {
       itemsTotal: orderData.itemsTotal || 0,
       deliveryDistanceKm: orderData.deliveryDistanceKm || 0,
       deliveryFee: orderData.deliveryFee || 0,
-      grandTotal: orderData.grandTotal || 0,
+      grandTotal: finalGrandTotal,
       status: orderData.status || "pending_verification",
       deliveryAddress: orderData.deliveryAddress || "Vizag Delivery Address",
       paymentMethod: orderData.paymentMethod || "Cash on Delivery",
       specialInstructions: orderData.specialInstructions || "",
       fulfillmentTier: orderData.fulfillmentTier || "general_order",
       scheduledDeliveryTime: orderData.scheduledDeliveryTime || new Date().toISOString(),
+      userId: matchedUser?.id || orderData.userId,
+      userOrderNumber,
+      rewardApplied: orderData.rewardApplied ?? rewardResult.rewardApplied,
+      rewardTitle: orderData.rewardTitle ?? rewardResult.rewardTitle,
+      rewardDetails: orderData.rewardDetails ?? rewardResult.rewardDetails,
+      rewardDiscountInr: orderData.rewardDiscountInr ?? rewardResult.rewardDiscountInr,
       verificationLogs: [],
       notificationLogs: [],
       createdAt: new Date().toISOString(),
@@ -354,7 +523,7 @@ class Database {
       customerName: newOrder.customerName,
       customerPhone: newOrder.customerPhone,
       status: newOrder.status,
-      message: `Your order #${newOrder.id} has been submitted to Fish From Fisherman! We are confirming fresh stock.`,
+      message: `Your order #${newOrder.id} has been submitted to Bella Ciao SeaFooods! We are confirming fresh stock.`,
       sentAt: new Date().toISOString(),
       channel: "WhatsApp",
     };
@@ -392,6 +561,17 @@ class Database {
     return order;
   }
 
+  updateOrderDetails(orderId: string, updates: Partial<Order>): Order | undefined {
+    const idx = this.orders.findIndex(o => o.id === orderId);
+    if (idx === -1) return undefined;
+    this.orders[idx] = {
+      ...this.orders[idx],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    return this.orders[idx];
+  }
+
   deleteOrder(orderId: string): boolean {
     const initialLen = this.orders.length;
     this.orders = this.orders.filter(o => o.id !== orderId);
@@ -406,6 +586,76 @@ class Database {
 
   getPricingConfig(): GlobalDeliveryPricingConfig {
     return this.pricingConfig;
+  }
+
+  // Reward Config CRUD
+  getRewardConfig(): RewardConfig {
+    return this.rewardConfig;
+  }
+
+  updateRewardConfig(updates: Partial<RewardConfig>): RewardConfig {
+    this.rewardConfig = {
+      ...this.rewardConfig,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    return this.rewardConfig;
+  }
+
+  // User Auth & Profile Tracking
+  registerUser(phone: string, password: string, name?: string, address?: string): { user?: UserAccount; error?: string } {
+    const normPhone = normalizePhone(phone);
+    if (normPhone.length < 10) return { error: 'Please enter a valid 10-digit phone number.' };
+    if (password.length < 4) return { error: 'Password must be at least 4 characters.' };
+    if (this.users.some((u) => u.phone === normPhone)) {
+      return { error: 'An account with this phone number already exists. Please login.' };
+    }
+    const now = new Date().toISOString();
+    const record: StoredUserRecord = {
+      id: `usr-${Date.now().toString(36)}`,
+      phone: normPhone,
+      passwordHash: hashPassword(password),
+      name: name?.trim() || '',
+      address: address?.trim() || '',
+      orderCount: 0,
+      createdAt: now,
+    };
+    this.users.push(record);
+    const { passwordHash: _omit, ...publicUser } = record;
+    void _omit;
+    return { user: publicUser };
+  }
+
+  loginUser(phone: string, password: string): { user?: UserAccount; error?: string } {
+    const normPhone = normalizePhone(phone);
+    const found = this.users.find((u) => u.phone === normPhone);
+    if (!found || !verifyPassword(password, found.passwordHash)) {
+      return { error: 'Invalid phone number or password.' };
+    }
+    const { passwordHash: _omit, ...publicUser } = found;
+    void _omit;
+    return { user: publicUser };
+  }
+
+  getUserByIdOrPhone(userId?: string, phone?: string): UserAccount | undefined {
+    const norm = phone ? normalizePhone(phone) : '';
+    const found =
+      (userId && this.users.find((u) => u.id === userId)) ||
+      (norm ? this.users.find((u) => u.phone === norm) : undefined);
+    if (!found) return undefined;
+    const { passwordHash: _omit, ...publicUser } = found;
+    void _omit;
+    return publicUser;
+  }
+
+  updateUserProfile(userId: string, updates: { name?: string; address?: string }): UserAccount | undefined {
+    const found = this.users.find((u) => u.id === userId);
+    if (!found) return undefined;
+    if (updates.name !== undefined) found.name = updates.name;
+    if (updates.address !== undefined) found.address = updates.address;
+    const { passwordHash: _omit, ...publicUser } = found;
+    void _omit;
+    return publicUser;
   }
 
   addDeliveryArea(areaData: { name: string; distanceKm: number; fee?: number; perKmRate?: number; isBaseZone?: boolean }): DeliveryArea {
@@ -579,5 +829,9 @@ class Database {
   }
 }
 
-// Global DB instance
-export const db = new Database();
+// Global DB instance (shared across Next.js route bundles)
+const globalForAdminDb = globalThis as unknown as { __bellaCiaoAdminDb?: Database };
+if (globalForAdminDb.__bellaCiaoAdminDb && typeof globalForAdminDb.__bellaCiaoAdminDb.updateRewardConfig !== 'function') {
+  globalForAdminDb.__bellaCiaoAdminDb = new Database();
+}
+export const db = globalForAdminDb.__bellaCiaoAdminDb ?? (globalForAdminDb.__bellaCiaoAdminDb = new Database());
