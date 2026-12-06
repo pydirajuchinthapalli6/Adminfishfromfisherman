@@ -239,7 +239,7 @@ export default function DeliveryMatrix({
       </div>
 
       {/* Global Rate Config & Live Calculator (Restores Original Side-by-Side Layout) */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.5rem", marginBottom: "1.75rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: "1.5rem", marginBottom: "1.75rem" }}>
         {/* Rate Settings Form */}
         <div className="glass-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <div>

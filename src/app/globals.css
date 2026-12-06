@@ -1399,6 +1399,11 @@ input:checked + .toggle-slider:before {
   .modal-overlay, .login-modal-overlay, .security-modal-overlay {
     padding: 0.75rem;
   }
+
+  .security-modal-footer,
+  .security-modal-actions {
+    flex-wrap: wrap;
+  }
 }
 
 
