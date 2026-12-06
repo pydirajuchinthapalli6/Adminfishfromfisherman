@@ -216,8 +216,8 @@ export default function DeliveryMatrix({
             <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
-            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Delivery Zone &amp; Distance Pricing Matrix</h2>
-            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
+            <h2 className="admin-page-title" style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Delivery Zone &amp; Distance Pricing Matrix</h2>
+            <p className="admin-page-subtitle" style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
               Manage Visakhapatnam popular areas with driving distance from Fishing Harbour Depot (Origin).
             </p>
           </div>
@@ -693,7 +693,8 @@ export default function DeliveryMatrix({
         </span>
       </div>
 
-      {/* Delivery Zone Table */}
+      {/* Delivery Zone Table (Desktop) */}
+      <div className="admin-desktop-only">
       <div className="admin-table-wrapper">
         <table className="admin-table">
           <thead>
@@ -763,6 +764,54 @@ export default function DeliveryMatrix({
             ))}
           </tbody>
         </table>
+      </div>
+      </div>
+
+      {/* Delivery Zone Cards (Phone Interface) */}
+      <div className="admin-mobile-only">
+        {deliveryAreas.map((area) => (
+          <div key={area.id} className="admin-mobile-card">
+            <div className="admin-mobile-card-row">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                <MapPin size={18} className={area.isBaseZone ? "text-emerald-600" : "text-blue-600"} />
+                <span style={{ fontWeight: 900, color: "#0f172a", fontSize: "1rem" }}>{area.name}</span>
+              </div>
+              <span style={{ fontWeight: 900, fontSize: "1.1rem", color: "#0066fe" }}>
+                {formatINRRaw(area.fee)}
+              </span>
+            </div>
+
+            {area.isBaseZone && (
+              <span className="badge" style={{ alignSelf: "flex-start", background: "#ecfdf5", color: "#047857" }}>
+                Fishing Harbour Base Depot
+              </span>
+            )}
+
+            <div className="admin-mobile-card-row" style={{ fontSize: "0.84rem", color: "#475569", background: "#f8fafc", padding: "0.55rem 0.75rem", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+              <span>Distance: <strong style={{ color: "#0369a1" }}>{area.distanceKm} km</strong></span>
+              <span>Rate: <strong>{area.distanceKm === 0 ? "Free Base" : `₹${pricingConfig.perKmFee}/km`}</strong></span>
+            </div>
+
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                className="btn-secondary btn-sm"
+                onClick={() => handleStartEdit(area)}
+                style={{ flex: 1, justifyContent: "center" }}
+              >
+                <Pencil size={13} /> Edit Zone
+              </button>
+              {!area.isBaseZone && (
+                <button
+                  className="btn-secondary btn-sm"
+                  onClick={() => handleDelete(area)}
+                  style={{ color: "#dc2626", borderColor: "#fecaca" }}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* ADD DELIVERY AREA MODAL */}

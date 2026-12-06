@@ -394,8 +394,8 @@ export default function InventoryManagement({
             <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
-            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Inventory &amp; Userpage Catalog Sync</h2>
-            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
+            <h2 className="admin-page-title" style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Inventory &amp; Userpage Catalog Sync</h2>
+            <p className="admin-page-subtitle" style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
               Manage all 7 storefront categories, prices (₹ INR), fish matter, recipe cooking steps, videos, and Fresh Catch highlights.
             </p>
           </div>
@@ -435,7 +435,7 @@ export default function InventoryManagement({
           })}
         </div>
 
-        <div style={{ position: "relative", minWidth: "240px", flex: "0 1 300px" }}>
+        <div style={{ position: "relative", minWidth: 0, flex: "1 1 240px", maxWidth: "360px" }}>
           <Search size={15} style={{ position: "absolute", left: "11px", top: "50%", transform: "translateY(-50%)", color: "#64748b" }} />
           <input
             type="text"
@@ -448,7 +448,8 @@ export default function InventoryManagement({
         </div>
       </div>
 
-      {/* Catalog Table */}
+      {/* Catalog Table (Desktop) */}
+      <div className="admin-desktop-only">
       <div className="admin-table-wrapper" style={{ marginBottom: "2rem" }}>
         <table className="admin-table">
           <thead>
@@ -680,6 +681,190 @@ export default function InventoryManagement({
           </tbody>
         </table>
       </div>
+      </div>
+
+      {/* Catalog Cards (Phone Interface) */}
+      <div className="admin-mobile-only">
+        {filteredProducts.length === 0 ? (
+          <div className="admin-mobile-card" style={{ textAlign: "center", padding: "2rem 1rem", color: "#64748b" }}>
+            No fish items matched your filter. Tap <strong>Add New Fish Item</strong> to create one.
+          </div>
+        ) : (
+          filteredProducts.map((product) => {
+            const isInline = inlineEditingId === product.id;
+            const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Marine Fish";
+
+            return (
+              <div key={product.id} className="admin-mobile-card">
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
+                  <div
+                    style={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: "14px",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      overflow: "hidden",
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {product.image ? (
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        style={{ objectFit: "cover" }}
+                        sizes="60px"
+                        unoptimized
+                      />
+                    ) : (
+                      <Fish size={24} className="text-blue-600" />
+                    )}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 900, fontSize: "1rem", color: "#0f172a" }}>
+                      {product.name}
+                    </div>
+                    <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginTop: "4px" }}>
+                      <span style={{ fontSize: "0.7rem", padding: "0.14rem 0.45rem", borderRadius: "6px", background: "#e0f2fe", color: "#0369a1", fontWeight: 700 }}>
+                        {categoryDisplay}
+                      </span>
+                      {product.tag && (
+                        <span style={{ fontSize: "0.68rem", padding: "0.14rem 0.45rem", borderRadius: "6px", background: "#fef3c7", color: "#92400e", fontWeight: 700 }}>
+                          {product.tag}
+                        </span>
+                      )}
+                    </div>
+                    {product.description && (
+                      <p style={{ fontSize: "0.78rem", color: "#475569", marginTop: "4px", marginBottom: 0 }}>
+                        {product.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+                  {product.matter && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#0369a1", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: "9999px", padding: "2px 8px" }}>
+                      <FileText size={10} /> Matter Added
+                    </span>
+                  )}
+                  {product.videoUrl && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#7c3aed", background: "#f5f3ff", border: "1px solid #ddd6fe", borderRadius: "9999px", padding: "2px 8px" }}>
+                      <Video size={10} /> Recipe Video
+                    </span>
+                  )}
+                  {product.recipe && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", fontSize: "0.68rem", fontWeight: 700, color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "9999px", padding: "2px 8px" }}>
+                      <ChefHat size={10} /> {product.recipe.steps.length} Steps Guide
+                    </span>
+                  )}
+                </div>
+
+                <div className="admin-mobile-card-row" style={{ background: "#f8fafc", padding: "0.65rem 0.75rem", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                  <div>
+                    <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>Price / KG</div>
+                    {isInline ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.3rem", marginTop: "2px" }}>
+                        <span style={{ fontWeight: 900, color: "#0284c7" }}>₹</span>
+                        <input
+                          type="number"
+                          step="1"
+                          value={inlinePriceINR || ""}
+                          onChange={(e) => setInlinePriceINR(parseFloat(e.target.value) || 0)}
+                          style={{ width: "86px", padding: "0.25rem 0.4rem", borderRadius: "6px", border: "2px solid #0284c7", fontWeight: 800, fontSize: "0.9rem" }}
+                        />
+                      </div>
+                    ) : (
+                      <div style={{ fontWeight: 900, fontSize: "1.05rem", color: "#0f172a" }}>
+                        {formatINR(product.pricePerKg)} <span style={{ fontSize: "0.76rem", color: "#64748b", fontWeight: 600 }}>/ kg</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={product.isInStock}
+                        onChange={() => handleToggleStock(product)}
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 800, color: product.isInStock ? "#059669" : "#dc2626" }}>
+                      {product.isInStock ? "In Stock" : "Out"}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                  <button
+                    onClick={() => handleToggleTodaysSpecial(product)}
+                    className={`btn-sm ${product.isTodaysSpecial ? "btn-primary" : "btn-secondary"}`}
+                    style={{
+                      flex: "1 1 140px",
+                      justifyContent: "center",
+                      background: product.isTodaysSpecial ? "linear-gradient(135deg, #fb8500, #ffb703)" : undefined,
+                      color: product.isTodaysSpecial ? "#000" : undefined,
+                      fontWeight: 800,
+                    }}
+                  >
+                    <Sparkles size={14} />
+                    {product.isTodaysSpecial ? "In Fresh Catch" : "Add Fresh Catch"}
+                  </button>
+
+                  {isInline ? (
+                    <>
+                      <button
+                        className="btn-primary btn-sm"
+                        onClick={() => handleSaveInlineEdit(product.id)}
+                        disabled={savingInline}
+                      >
+                        <Check size={14} /> Save
+                      </button>
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => setInlineEditingId(null)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => handleStartInlineEdit(product)}
+                        title="Quick Edit Price"
+                        style={{ fontWeight: 800 }}
+                      >
+                        ₹ Price
+                      </button>
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => openEditModal(product)}
+                        style={{ color: "#0284c7" }}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => onDeleteProduct(product.id)}
+                        style={{ color: "#dc2626" }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
 
       {/* Unified Add / Edit Fish Item Modal */}
       {modalMode && (
@@ -707,7 +892,7 @@ export default function InventoryManagement({
             </div>
 
             {/* Editor Section Tabs */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.5rem", marginBottom: "1.25rem", background: "#f1f5f9", padding: "5px", borderRadius: "12px" }}>
+            <div className="admin-modal-tabs">
               {[
                 { id: "basic" as const, label: "Details, Price & Photo", icon: ImageIcon },
                 { id: "matter" as const, label: "Matter About Fish", icon: FileText },
@@ -746,7 +931,7 @@ export default function InventoryManagement({
               {/* TAB 1: BASIC, CATEGORY, PRICING & IMAGE */}
               {activeFormTab === "basic" && (
                 <>
-                  <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: "0.85rem" }}>
+                  <div className="admin-form-grid-hero">
                     <div>
                       <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
                         Fish Item Name *
@@ -774,7 +959,7 @@ export default function InventoryManagement({
                     </div>
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
+                  <div className="admin-form-grid-2">
                     <div>
                       <label style={{ fontSize: "0.82rem", fontWeight: 800, marginBottom: "0.3rem", display: "block" }}>
                         Userpage Category *
@@ -1043,7 +1228,7 @@ export default function InventoryManagement({
 
                     {form.hasCustomRecipe && (
                       <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "0.65rem" }}>
+                        <div className="admin-form-grid-hero">
                           <div>
                             <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Dish Title</label>
                             <input
@@ -1066,7 +1251,7 @@ export default function InventoryManagement({
                           </div>
                         </div>
 
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 2fr", gap: "0.65rem" }}>
+                        <div className="admin-form-grid-3">
                           <div>
                             <label style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", marginBottom: "2px" }}>Prep Time</label>
                             <input

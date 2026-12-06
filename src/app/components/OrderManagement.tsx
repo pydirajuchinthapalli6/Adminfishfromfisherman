@@ -132,8 +132,8 @@ export default function OrderManagement({
             <Image src="/images/bella_ciao_circle.png" alt="Bella Ciao SeaFooods Logo" width={40} height={40} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
           </div>
           <div>
-            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Order Management &amp; Customer Updates</h2>
-            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
+            <h2 className="admin-page-title" style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Order Management &amp; Customer Updates</h2>
+            <p className="admin-page-subtitle" style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.85)" }}>
               Accept boat orders, check processing &amp; packaging details, manage cancellations, and send WhatsApp summaries.
             </p>
           </div>
@@ -199,7 +199,8 @@ export default function OrderManagement({
         })}
       </div>
 
-      {/* Orders Table */}
+      {/* Orders Table (Desktop) */}
+      <div className="admin-desktop-only">
       <div className="admin-table-wrapper" style={{ marginBottom: "2rem" }}>
         <table className="admin-table">
           <thead>
@@ -383,6 +384,162 @@ export default function OrderManagement({
             )}
           </tbody>
         </table>
+      </div>
+      </div>
+
+      {/* Orders Cards (Phone Interface) */}
+      <div className="admin-mobile-only">
+        {filteredOrders.length === 0 ? (
+          <div className="admin-mobile-card" style={{ textAlign: "center", padding: "2.25rem 1rem", color: "#64748b" }}>
+            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#475569" }}>No orders found</div>
+            <p style={{ fontSize: "0.84rem", marginTop: "0.25rem", color: "#64748b" }}>
+              There are no orders matching the &quot;{filterStatus.replace("_", " ")}&quot; filter.
+            </p>
+          </div>
+        ) : (
+          filteredOrders.map((order) => (
+            <div key={order.id} className="admin-mobile-card">
+              <div className="admin-mobile-card-row">
+                <div>
+                  <div style={{ fontWeight: 900, color: "#0066fe", fontFamily: "monospace", fontSize: "1rem" }}>
+                    #{order.id}
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>
+                    {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} •{" "}
+                    {new Date(order.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}
+                  </div>
+                </div>
+                <span className={`badge badge-${order.status}`} style={{ textTransform: "capitalize" }}>
+                  {order.status.replace("_", " ")}
+                </span>
+              </div>
+
+              <div style={{ background: "#f8fafc", borderRadius: "10px", padding: "0.65rem 0.75rem", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.94rem" }}>{order.customerName}</div>
+                <div style={{ fontSize: "0.82rem", color: "#0284c7", fontWeight: 700, marginTop: "2px", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                  <PhoneCall size={13} /> {order.customerPhone}
+                </div>
+                {order.deliveryDistanceKm !== undefined && (
+                  <div style={{ fontSize: "0.76rem", color: "#475569", marginTop: "3px", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                    <MapPin size={12} style={{ color: "#059669" }} />
+                    <span>{order.deliveryDistanceKm} km from Depot</span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                {order.items.map((it, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      background: "#f8fafc",
+                      padding: "0.45rem 0.65rem",
+                      borderRadius: "8px",
+                      border: "1px solid #f1f5f9",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "0.4rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span style={{ fontWeight: 800, fontSize: "0.84rem", color: "#1e293b" }}>
+                      {it.productName} <span style={{ color: "#0066fe" }}>({it.quantityKg}kg)</span>
+                    </span>
+                    <div style={{ display: "flex", gap: "0.3rem" }}>
+                      <span style={{ fontSize: "0.7rem", padding: "2px 6px", borderRadius: "5px", background: it.processingType === "cut" ? "#fef3c7" : "#e0f2fe", color: it.processingType === "cut" ? "#92400e" : "#0369a1", fontWeight: 800 }}>
+                        {it.processingType === "cut" ? "Cut" : "Whole"}
+                      </span>
+                      <span style={{ fontSize: "0.7rem", padding: "2px 6px", borderRadius: "5px", background: it.packagingType === "ice" ? "#e0f2fe" : "#f1f5f9", color: it.packagingType === "ice" ? "#0369a1" : "#475569", fontWeight: 800 }}>
+                        {it.packagingType === "ice" ? "Ice Pack" : "Normal"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="admin-mobile-card-row" style={{ paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: "1.1rem", color: "#0f172a" }}>
+                    {formatINR(order.grandTotal)}
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 700 }}>
+                    {order.paymentMethod || "COD"}
+                  </div>
+                </div>
+                {order.rewardApplied && (
+                  <span style={{ fontSize: "0.72rem", color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: "9999px", padding: "3px 8px", fontWeight: 800 }}>
+                    {order.userOrderNumber ? `#${order.userOrderNumber} ` : ""}
+                    {order.rewardDiscountInr && order.rewardDiscountInr > 0 ? `Reward (-₹${order.rewardDiscountInr})` : "Reward Item"}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                {(order.status === "pending_verification" || (order.status as string) === "pending") && (
+                  <button
+                    disabled={updatingId === order.id}
+                    className="btn-primary btn-sm"
+                    onClick={() => handleStatusChange(order, "accepted")}
+                    style={{ flex: "1 1 130px", justifyContent: "center", background: "linear-gradient(135deg, #0066fe, #0284c7)" }}
+                  >
+                    <CheckCircle size={13} /> Accept Order
+                  </button>
+                )}
+
+                {order.status === "accepted" && (
+                  <button
+                    disabled={updatingId === order.id}
+                    className="btn-primary btn-sm"
+                    onClick={() => handleStatusChange(order, "out_for_delivery")}
+                    style={{ flex: "1 1 130px", justifyContent: "center", background: "linear-gradient(135deg, #0284c7, #0369a1)" }}
+                  >
+                    <Truck size={13} /> Out for Delivery
+                  </button>
+                )}
+
+                {order.status === "out_for_delivery" && (
+                  <button
+                    disabled={updatingId === order.id}
+                    className="btn-primary btn-sm"
+                    style={{ flex: "1 1 130px", justifyContent: "center", background: "linear-gradient(135deg, #10b981, #059669)" }}
+                    onClick={() => handleStatusChange(order, "delivered")}
+                  >
+                    <CheckCheck size={13} /> Delivered
+                  </button>
+                )}
+
+                <button
+                  className="btn-secondary btn-sm"
+                  onClick={() => setSelectedOrder(order)}
+                  style={{ flex: "1 1 130px", justifyContent: "center", fontWeight: 800, color: "#0066fe", borderColor: "#bfdbfe", background: "#eff6ff" }}
+                >
+                  <Eye size={13} /> View Details
+                </button>
+
+                {order.status !== "delivered" && order.status !== "cancelled" && (
+                  <button
+                    disabled={updatingId === order.id}
+                    className="btn-secondary btn-sm"
+                    style={{ color: "#dc2626", borderColor: "#fecaca" }}
+                    onClick={() => handleStatusChange(order, "cancelled")}
+                  >
+                    <XCircle size={13} /> Cancel
+                  </button>
+                )}
+
+                <button
+                  disabled={updatingId === order.id}
+                  className="btn-secondary btn-sm"
+                  style={{ color: "#b91c1c", background: "#fef2f2", borderColor: "#fca5a5" }}
+                  onClick={() => handleDeleteClick(order)}
+                >
+                  <Trash2 size={13} /> Remove
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       {/* FULL PIN-TO-PIN ORDER DETAILS & WHATSAPP MODAL */}

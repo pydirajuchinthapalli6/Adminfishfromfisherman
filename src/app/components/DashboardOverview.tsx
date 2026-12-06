@@ -141,17 +141,17 @@ export default function DashboardOverview({
               />
             </div>
             <div>
-              <h2 style={{ fontSize: "2.1rem", fontWeight: 900, lineHeight: 1.1 }}>
+              <h2 className="admin-banner-title" style={{ fontSize: "2.1rem", fontWeight: 900, lineHeight: 1.1 }}>
                 Bella Ciao SeaFooods Operations
               </h2>
-              <p style={{ fontSize: "0.95rem", color: "rgba(255, 255, 255, 0.85)", marginTop: "0.2rem" }}>
+              <p className="admin-banner-subtitle" style={{ fontSize: "0.95rem", color: "rgba(255, 255, 255, 0.85)", marginTop: "0.2rem" }}>
                 Monitor live order volume, gross booked sales, and verified delivered revenue.
               </p>
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "0.85rem", flexWrap: "wrap", zIndex: 2 }}>
+        <div className="admin-banner-actions" style={{ display: "flex", gap: "0.85rem", flexWrap: "wrap", zIndex: 2 }}>
           <button className="btn-primary" onClick={onNavigateToOrders}>
             <ShoppingBag size={18} /> Manage All Orders
           </button>
@@ -397,72 +397,74 @@ export default function DashboardOverview({
           </div>
         </div>
 
-        <div style={{ height: "240px", display: "flex", alignItems: "flex-end", gap: "1rem", padding: "1.5rem 0 0.5rem", borderBottom: "1px solid #e2e8f0" }}>
-          {analytics.dailyRevenueChart.map((dayData, idx) => {
-            const salesVal = dayData.sales !== undefined ? dayData.sales : dayData.revenue;
-            const revVal = dayData.revenue || 0;
+        <div className="admin-chart-scroll">
+          <div className="admin-chart-inner">
+            {analytics.dailyRevenueChart.map((dayData, idx) => {
+              const salesVal = dayData.sales !== undefined ? dayData.sales : dayData.revenue;
+              const revVal = dayData.revenue || 0;
 
-            const revHeight = maxRevenue > 0 ? Math.max(revVal > 0 ? 12 : 4, Math.round((revVal / maxRevenue) * 100)) : 4;
-            const salesHeight = maxRevenue > 0 ? Math.max(salesVal > 0 ? 12 : 4, Math.round((salesVal / maxRevenue) * 100)) : 4;
+              const revHeight = maxRevenue > 0 ? Math.max(revVal > 0 ? 12 : 4, Math.round((revVal / maxRevenue) * 100)) : 4;
+              const salesHeight = maxRevenue > 0 ? Math.max(salesVal > 0 ? 12 : 4, Math.round((salesVal / maxRevenue) * 100)) : 4;
 
-            return (
-              <div key={idx} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
-                
-                {/* Side-by-side bar columns with money amounts placed directly on top of each bar */}
-                <div style={{ width: "100%", display: "flex", gap: "6px", alignItems: "flex-end", height: "100%" }}>
+              return (
+                <div key={idx} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
                   
-                  {/* 1. Confirmed Revenue Column (Green Bar) */}
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
-                    <span
-                      style={{ fontSize: "0.68rem", fontWeight: 800, color: revVal > 0 ? "#059669" : "#94a3b8", marginBottom: "0.25rem", whiteSpace: "nowrap" }}
-                      title={`Confirmed Revenue: ${formatINRRaw(revVal)}`}
-                    >
-                      {formatINRRaw(revVal)}
-                    </span>
-                    <div
-                      style={{
-                        width: "100%",
-                        height: `${revHeight}%`,
-                        background: revVal > 0 ? "linear-gradient(180deg, #34d399, #059669)" : "#e2e8f0",
-                        borderRadius: "6px 6px 0 0",
-                        boxShadow: revVal > 0 ? "0 2px 8px rgba(16, 185, 129, 0.3)" : "none",
-                        transition: "height 0.4s ease",
-                      }}
-                      title={`${dayData.day}: Confirmed Revenue ${formatINRRaw(revVal)}`}
-                    />
+                  {/* Side-by-side bar columns with money amounts placed directly on top of each bar */}
+                  <div style={{ width: "100%", display: "flex", gap: "6px", alignItems: "flex-end", height: "100%" }}>
+                    
+                    {/* 1. Confirmed Revenue Column (Green Bar) */}
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
+                      <span
+                        style={{ fontSize: "0.68rem", fontWeight: 800, color: revVal > 0 ? "#059669" : "#94a3b8", marginBottom: "0.25rem", whiteSpace: "nowrap" }}
+                        title={`Confirmed Revenue: ${formatINRRaw(revVal)}`}
+                      >
+                        {formatINRRaw(revVal)}
+                      </span>
+                      <div
+                        style={{
+                          width: "100%",
+                          height: `${revHeight}%`,
+                          background: revVal > 0 ? "linear-gradient(180deg, #34d399, #059669)" : "#e2e8f0",
+                          borderRadius: "6px 6px 0 0",
+                          boxShadow: revVal > 0 ? "0 2px 8px rgba(16, 185, 129, 0.3)" : "none",
+                          transition: "height 0.4s ease",
+                        }}
+                        title={`${dayData.day}: Confirmed Revenue ${formatINRRaw(revVal)}`}
+                      />
+                    </div>
+
+                    {/* 2. Placed Sales Column (Amber Bar) */}
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
+                      <span
+                        style={{ fontSize: "0.68rem", fontWeight: 800, color: salesVal > 0 ? "#d97706" : "#94a3b8", marginBottom: "0.25rem", whiteSpace: "nowrap" }}
+                        title={`Placed Sales: ${formatINRRaw(salesVal)}`}
+                      >
+                        {formatINRRaw(salesVal)}
+                      </span>
+                      <div
+                        style={{
+                          width: "100%",
+                          height: `${salesHeight}%`,
+                          background: salesVal > 0 ? "linear-gradient(180deg, #fbbf24, #d97706)" : "#cbd5e1",
+                          borderRadius: "6px 6px 0 0",
+                          boxShadow: salesVal > 0 ? "0 2px 8px rgba(245, 158, 11, 0.3)" : "none",
+                          transition: "height 0.4s ease",
+                        }}
+                        title={`${dayData.day}: Placed Sales ${formatINRRaw(salesVal)} (${dayData.orders} orders)`}
+                      />
+                    </div>
+
                   </div>
 
-                  {/* 2. Placed Sales Column (Amber Bar) */}
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
-                    <span
-                      style={{ fontSize: "0.68rem", fontWeight: 800, color: salesVal > 0 ? "#d97706" : "#94a3b8", marginBottom: "0.25rem", whiteSpace: "nowrap" }}
-                      title={`Placed Sales: ${formatINRRaw(salesVal)}`}
-                    >
-                      {formatINRRaw(salesVal)}
-                    </span>
-                    <div
-                      style={{
-                        width: "100%",
-                        height: `${salesHeight}%`,
-                        background: salesVal > 0 ? "linear-gradient(180deg, #fbbf24, #d97706)" : "#cbd5e1",
-                        borderRadius: "6px 6px 0 0",
-                        boxShadow: salesVal > 0 ? "0 2px 8px rgba(245, 158, 11, 0.3)" : "none",
-                        transition: "height 0.4s ease",
-                      }}
-                      title={`${dayData.day}: Placed Sales ${formatINRRaw(salesVal)} (${dayData.orders} orders)`}
-                    />
+                  {/* Day Name Label */}
+                  <div style={{ fontSize: "0.82rem", fontWeight: 800, color: "#1e293b", marginTop: "0.5rem" }}>
+                    {dayData.day}
                   </div>
 
                 </div>
-
-                {/* Day Name Label */}
-                <div style={{ fontSize: "0.82rem", fontWeight: 800, color: "#1e293b", marginTop: "0.5rem" }}>
-                  {dayData.day}
-                </div>
-
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -492,7 +494,7 @@ export default function DashboardOverview({
             </div>
 
             {/* Timeframe Selector Pills inside Modal */}
-            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", background: "#f1f5f9", padding: "0.4rem", borderRadius: "14px" }}>
+            <div className="admin-modal-timeframe-bar">
               {(["today", "weekly", "monthly", "all"] as TimeframeFilter[]).map((tf) => (
                 <button
                   key={tf}
@@ -524,7 +526,7 @@ export default function DashboardOverview({
             </div>
 
             {/* 2 DISTINCT METRIC BLOCKS: 1 for Sales, 1 for Confirmed Revenue */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
+            <div className="admin-modal-summary-grid">
               {/* BLOCK 1: GROSS SALES (BOOKED) */}
               <div style={{ background: "#fffbe6", padding: "1.1rem", borderRadius: "16px", border: "1.5px solid #fde68a" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
@@ -586,6 +588,7 @@ export default function DashboardOverview({
               </span>
             </h4>
 
+            <div className="admin-desktop-only">
             <div className="admin-table-wrapper" style={{ maxHeight: "260px", overflowY: "auto", marginBottom: "1.25rem" }}>
               <table className="admin-table">
                 <thead>
@@ -668,8 +671,45 @@ export default function DashboardOverview({
                 </tbody>
               </table>
             </div>
+            </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div className="admin-mobile-only" style={{ maxHeight: "260px", overflowY: "auto", marginBottom: "1rem" }}>
+              {currentFilteredOrders.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "1.5rem 1rem", color: "#64748b", background: "#f8fafc", borderRadius: "12px" }}>
+                  {activeModal === "revenue"
+                    ? "No delivered order records found for this timeframe."
+                    : activeModal === "sales"
+                    ? "No active sales order records found for this timeframe."
+                    : "No order records found for this timeframe."}
+                </div>
+              ) : (
+                currentFilteredOrders.map((ord) => {
+                  const isDelivered = ord.status === "delivered";
+                  return (
+                    <div key={ord.id} style={{ background: isDelivered ? "#ecfdf5" : "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "0.75rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                      <div className="admin-mobile-card-row">
+                        <span style={{ fontWeight: 900, color: "#0066fe", fontFamily: "monospace" }}>#{ord.id}</span>
+                        <span style={{ fontWeight: 900, color: isDelivered ? "#059669" : "#d97706" }}>{formatINR(ord.grandTotal)}</span>
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: "0.86rem", color: "#0f172a" }}>
+                        {ord.customerName} • <span style={{ color: "#0284c7" }}>{ord.customerPhone}</span>
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "#475569" }}>
+                        {ord.items.map((i) => `${i.productName} (${i.quantityKg}kg)`).join(", ")}
+                      </div>
+                      <div className="admin-mobile-card-row">
+                        <span className={`badge badge-${ord.status}`}>{ord.status.replace("_", " ")}</span>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: isDelivered ? "#15803d" : "#b45309" }}>
+                          {isDelivered ? "Confirmed Revenue" : ord.status === "cancelled" ? "Excluded" : "Booked Sales"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
               <button className="btn-secondary" onClick={onNavigateToOrders}>
                 Go to Order Management Page
               </button>

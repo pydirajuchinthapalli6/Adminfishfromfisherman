@@ -136,10 +136,10 @@ export default function RewardSettings({
             <Award size={24} />
           </div>
           <div>
-            <h2 style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>
+            <h2 className="admin-page-title" style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>
               Loyalty Reward Settings
             </h2>
-            <p style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
+            <p className="admin-page-subtitle" style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
               Offer either a discount (% or ₹) or any complimentary seafood item on every qualifying milestone order.
             </p>
           </div>
@@ -148,10 +148,10 @@ export default function RewardSettings({
 
       <form
         onSubmit={handleSave}
+        className="glass-card"
         style={{
           background: "rgba(255, 255, 255, 0.96)",
           borderRadius: "18px",
-          padding: "1.75rem",
           border: "1px solid rgba(255, 255, 255, 0.85)",
           boxShadow: "0 12px 32px rgba(0, 0, 0, 0.12)",
           display: "flex",

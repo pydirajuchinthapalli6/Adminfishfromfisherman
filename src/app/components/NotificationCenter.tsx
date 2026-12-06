@@ -53,7 +53,7 @@ export default function NotificationCenter({
         <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
           Send Custom Customer WhatsApp Message
         </h3>
-        <form onSubmit={handleSubmit} style={{ display: "grid", gridTemplateColumns: "1fr 2fr auto", gap: "1rem", alignItems: "end" }}>
+        <form onSubmit={handleSubmit} className="admin-notif-form">
           <div>
             <label style={{ fontSize: "0.85rem", fontWeight: 700, marginBottom: "0.25rem", display: "block" }}>
               Customer Phone Number
@@ -90,7 +90,8 @@ export default function NotificationCenter({
         </form>
       </div>
 
-      {/* Notification Logs List */}
+      {/* Notification Logs List (Desktop Table + Mobile Cards) */}
+      <div className="admin-desktop-only">
       <div className="admin-table-wrapper">
         <table className="admin-table">
           <thead>
@@ -145,6 +146,39 @@ export default function NotificationCenter({
             ))}
           </tbody>
         </table>
+      </div>
+      </div>
+
+      <div className="admin-mobile-only">
+        {logs.map((log) => (
+          <div key={log.id} className="admin-mobile-card">
+            <div className="admin-mobile-card-row">
+              <span style={{ fontWeight: 900, color: "#0066fe", fontFamily: "monospace" }}>
+                #{log.orderId}
+              </span>
+              <span className={`badge badge-${log.status}`}>
+                {log.status.replace("_", " ")}
+              </span>
+            </div>
+            <div>
+              <div style={{ fontWeight: 800, color: "#0f172a" }}>{log.customerName}</div>
+              <div style={{ fontSize: "0.8rem", color: "#0284c7", fontWeight: 700 }}>{log.customerPhone}</div>
+              <div style={{ fontSize: "0.74rem", color: "#64748b", marginTop: "2px" }}>
+                {new Date(log.sentAt).toLocaleString()}
+              </div>
+            </div>
+            <p style={{ fontSize: "0.84rem", color: "#334155", background: "#f8fafc", padding: "0.6rem 0.75rem", borderRadius: "10px", margin: 0, border: "1px solid #e2e8f0" }}>
+              {log.message}
+            </p>
+            <button
+              className="btn-secondary btn-sm"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={() => openWhatsApp(log.customerPhone, log.message)}
+            >
+              <ExternalLink size={14} /> Open WhatsApp
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
