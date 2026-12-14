@@ -3,9 +3,23 @@ import { Product, Order, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNoti
 import { getStatusNotificationMessage } from './notifications';
 import { DEFAULT_REWARD_CONFIG, normalizePhone, hashPassword, verifyPassword, computeRewardForOrder } from './userAuth';
 
+function normalizeInstagramUrl(raw?: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('@')) {
+    return `https://www.instagram.com/${trimmed.slice(1).replace(/^\/+/, '')}`;
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^instagram\.com\//i.test(trimmed) || /^www\.instagram\.com\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return `https://www.instagram.com/${trimmed.replace(/^\/+/, '')}`;
+}
+
 export class D1DataService {
   private productsSchemaPromise: Promise<void> | null = null;
   private loyaltySchemaPromise: Promise<void> | null = null;
+  private storeSettingsSchemaPromise: Promise<void> | null = null;
 
   private async ensureLoyaltySchema(d1: NonNullable<ReturnType<typeof getD1Binding>>): Promise<void> {
     if (!this.loyaltySchemaPromise) {
@@ -782,6 +796,73 @@ export class D1DataService {
     }
   }
 
+  private async ensureStoreSettingsSchema(d1: NonNullable<ReturnType<typeof getD1Binding>>): Promise<void> {
+    if (!this.storeSettingsSchemaPromise) {
+      this.storeSettingsSchemaPromise = (async () => {
+        try {
+          await d1.prepare(
+            `CREATE TABLE IF NOT EXISTS store_settings (
+               key TEXT PRIMARY KEY,
+               value TEXT NOT NULL,
+               updated_at TEXT NOT NULL
+             )`
+          ).run();
+          await d1
+            .prepare(
+              `INSERT OR IGNORE INTO store_settings (key, value, updated_at)
+               VALUES ('instagram_url', ?, ?)`
+            )
+            .bind('https://www.instagram.com/bellaciaoseafoods/', new Date().toISOString())
+            .run();
+        } catch (err) {
+          this.storeSettingsSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    return this.storeSettingsSchemaPromise;
+  }
+
+  async getStoreSettings(): Promise<{ instagramUrl: string }> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.getStoreSettings();
+    try {
+      await this.ensureStoreSettingsSchema(d1);
+      const row = await d1
+        .prepare(`SELECT value FROM store_settings WHERE key = 'instagram_url'`)
+        .first<{ value: string }>();
+      return { instagramUrl: row?.value || '' };
+    } catch (err) {
+      console.error("[D1 Error] getStoreSettings fallback:", err);
+      return fallbackDb.getStoreSettings();
+    }
+  }
+
+  async updateStoreSettings(updates: { instagramUrl?: string }): Promise<{ instagramUrl: string }> {
+    const normalized = normalizeInstagramUrl(updates.instagramUrl);
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.updateStoreSettings({ instagramUrl: normalized });
+    try {
+      await this.ensureStoreSettingsSchema(d1);
+      const now = new Date().toISOString();
+      await d1
+        .prepare(
+          `INSERT INTO store_settings (key, value, updated_at)
+           VALUES ('instagram_url', ?, ?)
+           ON CONFLICT(key) DO UPDATE SET
+             value = excluded.value,
+             updated_at = excluded.updated_at`
+        )
+        .bind(normalized, now)
+        .run();
+      fallbackDb.updateStoreSettings({ instagramUrl: normalized });
+      return { instagramUrl: normalized };
+    } catch (err) {
+      console.error("[D1 Error] updateStoreSettings fallback:", err);
+      return fallbackDb.updateStoreSettings({ instagramUrl: normalized });
+    }
+  }
+
   async updateRewardConfig(updates: Partial<RewardConfig>): Promise<RewardConfig> {
     const d1 = getD1Binding();
     if (!d1) return fallbackDb.updateRewardConfig(updates);
@@ -961,6 +1042,144 @@ export class D1DataService {
     } catch (err) {
       console.error("[D1 Error] getUserByIdOrPhone fallback:", err);
       return fallbackDb.getUserByIdOrPhone(userId, phone);
+    }
+  }
+
+  async updateUserProfile(
+    userId: string | undefined,
+    phone: string | undefined,
+    updates: { name?: string; address?: string; newPassword?: string }
+  ): Promise<{ user?: UserAccount; error?: string }> {
+    const d1 = getD1Binding();
+    if (!d1) {
+      const updated = fallbackDb.updateUserProfile(userId, { ...updates, phone });
+      return updated ? { user: updated } : { error: 'User account not found.' };
+    }
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const normPhone = phone ? normalizePhone(phone) : '';
+      const existing = userId
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE id = ?`)
+            .bind(userId)
+            .first<UserAccount>()
+        : normPhone
+        ? await d1
+            .prepare(`SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt FROM users WHERE phone = ?`)
+            .bind(normPhone)
+            .first<UserAccount>()
+        : null;
+
+      if (!existing) {
+        return { error: 'User account not found.' };
+      }
+
+      if (updates.newPassword !== undefined && updates.newPassword.length > 0 && updates.newPassword.length < 4) {
+        return { error: 'New password must be at least 4 characters.' };
+      }
+
+      const now = new Date().toISOString();
+      const nextName = updates.name !== undefined ? updates.name.trim() : existing.name || '';
+      const nextAddress =
+        updates.address !== undefined ? updates.address.trim() || 'Others / Custom Area' : existing.address || 'Others / Custom Area';
+
+      if (updates.newPassword && updates.newPassword.length >= 4) {
+        const nextHash = hashPassword(updates.newPassword);
+        await d1
+          .prepare(`UPDATE users SET name = ?, address = ?, password_hash = ?, updated_at = ? WHERE id = ?`)
+          .bind(nextName, nextAddress, nextHash, now, existing.id)
+          .run();
+      } else {
+        await d1
+          .prepare(`UPDATE users SET name = ?, address = ?, updated_at = ? WHERE id = ?`)
+          .bind(nextName, nextAddress, now, existing.id)
+          .run();
+      }
+
+      return {
+        user: {
+          id: existing.id,
+          phone: existing.phone,
+          name: nextName,
+          address: nextAddress,
+          orderCount: Number(existing.orderCount) || 0,
+          createdAt: existing.createdAt,
+        },
+      };
+    } catch (err) {
+      console.error("[D1 Error] updateUserProfile fallback:", err);
+      const updated = fallbackDb.updateUserProfile(userId, { ...updates, phone });
+      return updated ? { user: updated } : { error: 'Failed to update profile.' };
+    }
+  }
+
+  async getAllUsers(): Promise<UserAccount[]> {
+    const d1 = getD1Binding();
+    if (!d1) return fallbackDb.getAllUsers();
+
+    try {
+      await this.ensureLoyaltySchema(d1);
+      const { results: userRows } = await d1
+        .prepare(
+          `SELECT id, phone, name, address, order_count as orderCount, created_at as createdAt
+           FROM users ORDER BY order_count DESC, created_at DESC`
+        )
+        .all<{
+          id: string;
+          phone: string;
+          name?: string | null;
+          address?: string | null;
+          orderCount: number;
+          createdAt: string;
+        }>();
+
+      const { results: orderRows } = await d1
+        .prepare(
+          `SELECT id, user_id as userId, customer_name as customerName, customer_phone as customerPhone,
+                  delivery_address as deliveryAddress, status, created_at as createdAt
+           FROM orders ORDER BY created_at DESC`
+        )
+        .all<{
+          id: string;
+          userId?: string | null;
+          customerName?: string | null;
+          customerPhone?: string | null;
+          deliveryAddress?: string | null;
+          status?: string | null;
+          createdAt: string;
+        }>();
+
+      return userRows
+        .map((u) => {
+          const normPhone = normalizePhone(u.phone || '');
+          const matchingOrders = orderRows.filter(
+            (o) =>
+              (o.userId && o.userId === u.id) ||
+              (o.customerPhone && normalizePhone(o.customerPhone) === normPhone)
+          );
+          const deliveredOrdersCount = matchingOrders.filter((o) => {
+            const st = (o.status || '').trim().toLowerCase();
+            return st === 'delivered' || st === 'completed';
+          }).length;
+          const latestOrder = matchingOrders[0];
+          return {
+            id: u.id,
+            phone: u.phone,
+            name: (u.name && u.name.trim()) || (latestOrder?.customerName && latestOrder.customerName.trim()) || '',
+            address:
+              (u.address && u.address.trim()) ||
+              (latestOrder?.deliveryAddress && latestOrder.deliveryAddress.trim()) ||
+              'Others / Custom Area',
+            orderCount: deliveredOrdersCount,
+            createdAt: u.createdAt,
+            lastOrderAt: latestOrder?.createdAt,
+          };
+        })
+        .sort((a, b) => b.orderCount - a.orderCount || b.createdAt.localeCompare(a.createdAt));
+    } catch (err) {
+      console.error("[D1 Error] getAllUsers fallback:", err);
+      return fallbackDb.getAllUsers();
     }
   }
 

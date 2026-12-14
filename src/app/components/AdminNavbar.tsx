@@ -2,9 +2,9 @@
 
 import React from "react";
 import Image from "next/image";
-import { LayoutDashboard, ShoppingBag, Fish, Truck, MessageSquare, ShieldCheck, LogOut } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Fish, Truck, Users, MessageSquare, ShieldCheck, LogOut } from "lucide-react";
 
-export type AdminTab = "dashboard" | "orders" | "inventory" | "delivery" | "notifications";
+export type AdminTab = "dashboard" | "orders" | "inventory" | "delivery" | "users" | "notifications";
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -78,6 +78,14 @@ export default function AdminNavbar({
           >
             <Truck size={16} />
             <span>Delivery &amp; Pricing</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`nav-tab-btn ${activeTab === "users" ? "active" : ""}`}
+          >
+            <Users size={16} />
+            <span>Users</span>
           </button>
 
           <button

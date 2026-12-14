@@ -398,6 +398,19 @@ const initialOrders: Order[] = [
   }
 ];
 
+function normalizeInstagramInput(raw?: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('@')) {
+    return `https://www.instagram.com/${trimmed.slice(1).replace(/^\/+/, '')}`;
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^instagram\.com\//i.test(trimmed) || /^www\.instagram\.com\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return `https://www.instagram.com/${trimmed.replace(/^\/+/, '')}`;
+}
+
 interface StoredUserRecord extends UserAccount {
   passwordHash: string;
 }
@@ -409,6 +422,7 @@ class Database {
   private deliveryAreas: DeliveryArea[] = [...initialDeliveryAreas];
   private pricingConfig: GlobalDeliveryPricingConfig = { ...initialPricingConfig };
   private rewardConfig: RewardConfig = { ...DEFAULT_REWARD_CONFIG };
+  private storeSettings: { instagramUrl: string } = { instagramUrl: 'https://www.instagram.com/bellaciaoseafoods/' };
   private users: StoredUserRecord[] = [];
   private notificationLogs: CustomerNotificationLog[] = [
     ...initialOrders.flatMap(o => o.notificationLogs)
@@ -602,6 +616,20 @@ class Database {
     return this.rewardConfig;
   }
 
+  getStoreSettings(): { instagramUrl: string } {
+    return this.storeSettings;
+  }
+
+  updateStoreSettings(updates: { instagramUrl?: string }): { instagramUrl: string } {
+    if (updates.instagramUrl !== undefined) {
+      this.storeSettings = {
+        ...this.storeSettings,
+        instagramUrl: normalizeInstagramInput(updates.instagramUrl),
+      };
+    }
+    return this.storeSettings;
+  }
+
   // User Auth & Profile Tracking
   registerUser(phone: string, password: string, name?: string, address?: string): { user?: UserAccount; error?: string } {
     const normPhone = normalizePhone(phone);
@@ -648,16 +676,55 @@ class Database {
       (userId && this.users.find((u) => u.id === userId)) ||
       (norm ? this.users.find((u) => u.phone === norm) : undefined);
     if (!found) return undefined;
-    const { passwordHash: _omit, ...publicUser } = found;
-    void _omit;
-    return publicUser;
+    return {
+      id: found.id,
+      phone: found.phone,
+      name: found.name,
+      address: found.address,
+      orderCount: found.orderCount,
+      createdAt: found.createdAt,
+    };
   }
 
-  updateUserProfile(userId: string, updates: { name?: string; address?: string }): UserAccount | undefined {
-    const found = this.users.find((u) => u.id === userId);
+  getAllUsers(): UserAccount[] {
+    return this.users
+      .map((u) => {
+        const normPhone = normalizePhone(u.phone);
+        const matchingOrders = this.orders.filter(
+          (o) => o.userId === u.id || normalizePhone(o.customerPhone) === normPhone
+        );
+        const deliveredOrdersCount = matchingOrders.filter((o) => {
+          const st = String(o.status || '').trim().toLowerCase();
+          return st === 'delivered' || st === 'completed';
+        }).length;
+        const latestOrder = matchingOrders[0];
+        return {
+          id: u.id,
+          phone: u.phone,
+          name: (u.name && u.name.trim()) || latestOrder?.customerName || '',
+          address: (u.address && u.address.trim()) || latestOrder?.deliveryAddress || 'Others / Custom Area',
+          orderCount: deliveredOrdersCount,
+          createdAt: u.createdAt,
+          lastOrderAt: latestOrder?.createdAt,
+        };
+      })
+      .sort((a, b) => b.orderCount - a.orderCount || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  updateUserProfile(
+    userId: string | undefined,
+    updates: { name?: string; address?: string; newPassword?: string; phone?: string }
+  ): UserAccount | undefined {
+    const norm = updates.phone ? normalizePhone(updates.phone) : '';
+    const found =
+      (userId && this.users.find((u) => u.id === userId)) ||
+      (norm ? this.users.find((u) => normalizePhone(u.phone) === norm) : undefined);
     if (!found) return undefined;
-    if (updates.name !== undefined) found.name = updates.name;
-    if (updates.address !== undefined) found.address = updates.address;
+    if (updates.name !== undefined) found.name = updates.name.trim();
+    if (updates.address !== undefined) found.address = updates.address.trim() || 'Others / Custom Area';
+    if (updates.newPassword && updates.newPassword.length >= 4) {
+      found.passwordHash = hashPassword(updates.newPassword);
+    }
     const { passwordHash: _omit, ...publicUser } = found;
     void _omit;
     return publicUser;
@@ -836,7 +903,11 @@ class Database {
 
 // Global DB instance (shared across Next.js route bundles)
 const globalForAdminDb = globalThis as unknown as { __bellaCiaoAdminDb?: Database };
-if (globalForAdminDb.__bellaCiaoAdminDb && typeof globalForAdminDb.__bellaCiaoAdminDb.updateRewardConfig !== 'function') {
+if (
+  globalForAdminDb.__bellaCiaoAdminDb &&
+  (typeof globalForAdminDb.__bellaCiaoAdminDb.updateRewardConfig !== 'function' ||
+    typeof globalForAdminDb.__bellaCiaoAdminDb.getStoreSettings !== 'function')
+) {
   globalForAdminDb.__bellaCiaoAdminDb = new Database();
 }
 export const db = globalForAdminDb.__bellaCiaoAdminDb ?? (globalForAdminDb.__bellaCiaoAdminDb = new Database());

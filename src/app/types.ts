@@ -125,6 +125,7 @@ export interface UserAccount {
   address?: string;
   orderCount: number;
   createdAt: string;
+  lastOrderAt?: string;
 }
 
 export interface RewardConfig {

@@ -8,10 +8,11 @@ import OrderManagement from "./components/OrderManagement";
 import InventoryManagement from "./components/InventoryManagement";
 import DeliveryMatrix from "./components/DeliveryMatrix";
 import NotificationCenter from "./components/NotificationCenter";
+import UsersManagement from "./components/UsersManagement";
 import RewardSettings from "./components/RewardSettings";
 import AdminLoginModal from "./components/AdminLoginModal";
 import AdminSecuritySettings from "./components/AdminSecuritySettings";
-import { Product, Order, OrderStatus, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, RewardConfig } from "./types";
+import { Product, Order, OrderStatus, DeliveryArea, GlobalDeliveryPricingConfig, CustomerNotificationLog, AnalyticsSummary, RewardConfig, UserAccount } from "./types";
 
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
@@ -37,6 +38,8 @@ export default function AdminDashboardPage() {
     packagingNormalFeePerSlab: 20,
   });
   const [logs, setLogs] = useState<CustomerNotificationLog[]>([]);
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [instagramUrl, setInstagramUrl] = useState<string>("https://www.instagram.com/bellaciaoseafoods/");
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [rewardConfig, setRewardConfig] = useState<RewardConfig>({
     enabled: true,
@@ -146,13 +149,15 @@ export default function AdminDashboardPage() {
     try {
       const t = Date.now();
       const fetchOpts: RequestInit = { cache: "no-store", headers: { "Cache-Control": "no-cache" } };
-      const [prodData, ordData, delData, anaData, logData, rewData] = await Promise.all([
+      const [prodData, ordData, delData, anaData, logData, rewData, usersData, storeSettingsData] = await Promise.all([
         safeFetchJson<Product[]>(`/api/products?_t=${t}`, fetchOpts),
         safeFetchJson<Order[]>(`/api/orders?_t=${t}`, fetchOpts),
         safeFetchJson<{ areas?: DeliveryArea[]; config?: GlobalDeliveryPricingConfig }>(`/api/delivery-zones?_t=${t}`, fetchOpts),
         safeFetchJson<AnalyticsSummary>(`/api/analytics?_t=${t}`, fetchOpts),
         safeFetchJson<CustomerNotificationLog[]>(`/api/whatsapp?_t=${t}`, fetchOpts),
         safeFetchJson<RewardConfig>(`/api/rewards?_t=${t}`, fetchOpts),
+        safeFetchJson<UserAccount[]>(`/api/users?_t=${t}`, fetchOpts),
+        safeFetchJson<{ instagramUrl?: string }>(`/api/store-settings?_t=${t}`, fetchOpts),
       ]);
 
       if (prodData && pendingProductMutationsRef.current === 0 && productsMutationSeqRef.current === prodSeqAtStart) {
@@ -166,6 +171,10 @@ export default function AdminDashboardPage() {
       if (anaData) setAnalytics(anaData);
       if (logData) setLogs(logData);
       if (rewData) setRewardConfig(rewData);
+      if (usersData) setUsers(usersData);
+      if (storeSettingsData && typeof storeSettingsData.instagramUrl === "string") {
+        setInstagramUrl(storeSettingsData.instagramUrl);
+      }
     } catch {
       // Silently handle any unexpected errors
     } finally {
@@ -396,6 +405,22 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Store Instagram Account Link Handler
+  const handleUpdateInstagramUrl = async (nextInstagramUrl: string): Promise<string> => {
+    const res = await fetch("/api/store-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instagramUrl: nextInstagramUrl }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const saved = typeof data?.instagramUrl === "string" ? data.instagramUrl : nextInstagramUrl;
+      setInstagramUrl(saved);
+      return saved;
+    }
+    throw new Error("Failed to save Instagram link");
+  };
+
   const pendingOrdersCount = orders.filter((o) => o.status === "pending_verification").length;
 
   return (
@@ -545,6 +570,8 @@ export default function AdminDashboardPage() {
                 onAddProduct={handleAddProduct}
                 onUpdateProduct={handleUpdateProduct}
                 onDeleteProduct={handleDeleteProduct}
+                instagramUrl={instagramUrl}
+                onSaveInstagramUrl={handleUpdateInstagramUrl}
               />
             )}
 
@@ -565,6 +592,10 @@ export default function AdminDashboardPage() {
                   onUpdateRewardConfig={handleUpdateRewardConfig}
                 />
               </>
+            )}
+
+            {activeTab === "users" && (
+              <UsersManagement users={users} onRefresh={fetchAllData} />
             )}
 
             {activeTab === "notifications" && (

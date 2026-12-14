@@ -35,6 +35,8 @@ interface InventoryManagementProps {
   onAddProduct: (product: Omit<Product, "id" | "updatedAt">) => Promise<void>;
   onUpdateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   onDeleteProduct: (id: string) => Promise<void>;
+  instagramUrl?: string;
+  onSaveInstagramUrl?: (url: string) => Promise<string>;
 }
 
 const PRESET_IMAGES = [
@@ -160,12 +162,38 @@ export default function InventoryManagement({
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
+  instagramUrl = "",
+  onSaveInstagramUrl,
 }: InventoryManagementProps) {
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [activeFormTab, setActiveFormTab] = useState<"basic" | "matter" | "video">("basic");
   const [form, setForm] = useState<ProductFormState>(createEmptyFormState);
   const [submitting, setSubmitting] = useState(false);
+
+  // Store Instagram Account Link
+  const [igInput, setIgInput] = useState<string>(instagramUrl);
+  const [savingIg, setSavingIg] = useState(false);
+  const [igSavedMsg, setIgSavedMsg] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setIgInput(instagramUrl);
+  }, [instagramUrl]);
+
+  const handleInstagramSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSaveInstagramUrl || savingIg) return;
+    setSavingIg(true);
+    setIgSavedMsg(null);
+    try {
+      const saved = await onSaveInstagramUrl(igInput);
+      setIgInput(saved);
+      setIgSavedMsg("Instagram link saved for userpage!");
+      setTimeout(() => setIgSavedMsg(null), 3000);
+    } finally {
+      setSavingIg(false);
+    }
+  };
 
   // Catalog Filters
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -407,6 +435,52 @@ export default function InventoryManagement({
           <Plus size={18} /> Add New Fish Item
         </button>
       </div>
+
+      {/* Store Instagram Account Link Configuration */}
+      {onSaveInstagramUrl && (
+        <form
+          onSubmit={handleInstagramSave}
+          className="glass-card"
+          style={{
+            marginBottom: "1.25rem",
+            padding: "0.95rem 1.2rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.85rem",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: "0.92rem", color: "#0f172a", display: "flex", alignItems: "center", gap: "0.45rem" }}>
+              <LinkIcon size={15} style={{ color: "#db2777" }} />
+              Store Instagram Account Link (Shown in Item Recipe Modal)
+            </div>
+            <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "2px" }}>
+              Customers clicking any fish item will see this Instagram link instead of YouTube.
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flex: "1.3 1 300px", flexWrap: "wrap" }}>
+            <input
+              type="text"
+              value={igInput}
+              onChange={(e) => setIgInput(e.target.value)}
+              placeholder="https://www.instagram.com/your_account/ or @handle"
+              className="input-control"
+              style={{ flex: "1 1 210px", minWidth: 0 }}
+            />
+            <button type="submit" className="btn-primary btn-sm" disabled={savingIg} style={{ whiteSpace: "nowrap" }}>
+              {savingIg ? "Saving..." : "Save Instagram Link"}
+            </button>
+            {igSavedMsg && (
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#059669", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                <Check size={14} /> {igSavedMsg}
+              </span>
+            )}
+          </div>
+        </form>
+      )}
 
       {/* Category Filter Pills & Search */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
@@ -1169,7 +1243,7 @@ export default function InventoryManagement({
                         className={`btn-sm ${form.videoSourceMode === "url" ? "btn-primary" : "btn-secondary"}`}
                         style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
                       >
-                        <LinkIcon size={13} /> YouTube / Video URL
+                        <LinkIcon size={13} /> Video / Reel URL
                       </button>
                     </div>
 
@@ -1192,13 +1266,13 @@ export default function InventoryManagement({
                       <div>
                         <input
                           type="url"
-                          placeholder="https://www.youtube.com/watch?v=... or https://.../recipe.mp4"
+                          placeholder="https://.../recipe.mp4 or https://www.instagram.com/reel/..."
                           value={form.videoUrl.startsWith("data:") ? "" : form.videoUrl}
                           onChange={(e) => setForm((p) => ({ ...p, videoUrl: e.target.value }))}
                           className="input-control"
                         />
                         <span style={{ fontSize: "0.74rem", color: "#64748b", display: "block", marginTop: "4px" }}>
-                          Supports YouTube links or direct MP4/WebM URLs — plays directly inside Userpage&apos;s item modal.
+                          Supports direct MP4/WebM video URLs (plays inline) or Instagram reel/account links.
                         </span>
                       </div>
                     )}
@@ -1216,7 +1290,7 @@ export default function InventoryManagement({
                           <video
                             src={form.videoUrl}
                             controls
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
                           />
                         )}
                       </div>
