@@ -616,7 +616,7 @@ class Database {
       phone: normPhone,
       passwordHash: hashPassword(password),
       name: name?.trim() || '',
-      address: address?.trim() || '',
+      address: address?.trim() || 'Others / Custom Area',
       orderCount: 0,
       createdAt: now,
     };
@@ -626,11 +626,16 @@ class Database {
     return { user: publicUser };
   }
 
-  loginUser(phone: string, password: string): { user?: UserAccount; error?: string } {
+  loginUser(phone: string, password: string, address?: string): { user?: UserAccount; error?: string } {
     const normPhone = normalizePhone(phone);
     const found = this.users.find((u) => u.phone === normPhone);
     if (!found || !verifyPassword(password, found.passwordHash)) {
       return { error: 'Invalid phone number or password.' };
+    }
+    if (address !== undefined) {
+      found.address = address.trim() || 'Others / Custom Area';
+    } else if (!found.address || !found.address.trim()) {
+      found.address = 'Others / Custom Area';
     }
     const { passwordHash: _omit, ...publicUser } = found;
     void _omit;
