@@ -60,15 +60,17 @@ const PRESET_IMAGES = [
 ];
 
 const CATEGORY_LABEL_MAP: Record<string, string> = {
+  "fresh-catch": "Fresh Catch",
+  "sea-fish": "Sea Fish",
   crabs: "Crabs",
   prawns: "Prawns",
-  "marine-fish": "Marine Fish",
-  "freshwater-fish": "Freshwater Fish",
-  "fillets-steaks": "Fillets & Steaks",
   "dry-fish": "Dry Fish",
-  lobsters: "Lobsters",
-  fish: "Marine Fish",
-  special: "Fillets & Steaks",
+  "marine-fish": "Sea Fish",
+  "freshwater-fish": "Sea Fish",
+  "fillets-steaks": "Sea Fish",
+  lobsters: "Sea Fish",
+  fish: "Sea Fish",
+  special: "Sea Fish",
 };
 
 interface ProductFormState {
@@ -125,7 +127,7 @@ function createEmptyFormState(): ProductFormState {
     pricePerKgINR: 650,
     isInStock: true,
     isTodaysSpecial: false,
-    category: "marine-fish",
+    category: "sea-fish",
     image: "/images/fish.png",
     imageSourceMode: "preset",
     videoUrl: "",
@@ -182,7 +184,7 @@ export default function InventoryManagement({
         categoryFilter === "all"
           ? true
           : categoryFilter === "fresh-catch"
-          ? p.isTodaysSpecial
+          ? p.isTodaysSpecial || normCat === "fresh-catch"
           : normCat === categoryFilter;
       if (!matchesCat) return false;
       if (!q) return true;
@@ -340,7 +342,7 @@ export default function InventoryManagement({
         matter: form.matter.trim(),
         pricePerKg: Number(form.pricePerKgINR) / USD_TO_INR,
         isInStock: form.isInStock,
-        isTodaysSpecial: form.isTodaysSpecial,
+        isTodaysSpecial: form.category === "fresh-catch" ? true : form.isTodaysSpecial,
         category: form.category,
         image: form.image || "/images/fish.png",
         videoUrl: form.videoSourceMode === "none" ? "" : form.videoUrl.trim(),
@@ -396,7 +398,7 @@ export default function InventoryManagement({
           <div>
             <h2 className="admin-page-title" style={{ fontSize: "1.6rem", fontWeight: 900, color: "#ffffff" }}>Inventory &amp; Userpage Catalog Sync</h2>
             <p className="admin-page-subtitle" style={{ fontSize: "0.92rem", color: "rgba(255, 255, 255, 0.88)" }}>
-              Manage all 7 storefront categories, prices (₹ INR), fish matter, recipe cooking steps, videos, and Fresh Catch highlights.
+              Manage all 5 storefront categories (Fresh Catch, Sea Fish, Crabs, Prawns, Dry Fish), prices (₹ INR), fish matter, recipe cooking steps, and videos.
             </p>
           </div>
         </div>
@@ -411,7 +413,6 @@ export default function InventoryManagement({
         <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
           {[
             { id: "all", label: `All (${products.length})` },
-            { id: "fresh-catch", label: "Fresh Catch" },
             ...USERPAGE_CATEGORIES,
           ].map((cat) => {
             const active = categoryFilter === cat.id;
@@ -471,7 +472,7 @@ export default function InventoryManagement({
             ) : (
               filteredProducts.map((product) => {
                 const isInline = inlineEditingId === product.id;
-                const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Marine Fish";
+                const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Sea Fish";
 
                 return (
                   <tr key={product.id}>
@@ -692,7 +693,7 @@ export default function InventoryManagement({
         ) : (
           filteredProducts.map((product) => {
             const isInline = inlineEditingId === product.id;
-            const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Marine Fish";
+            const categoryDisplay = CATEGORY_LABEL_MAP[product.category] || "Sea Fish";
 
             return (
               <div key={product.id} className="admin-mobile-card">
@@ -966,7 +967,14 @@ export default function InventoryManagement({
                       </label>
                       <select
                         value={form.category}
-                        onChange={(e) => setForm((p) => ({ ...p, category: e.target.value as ProductCategory }))}
+                        onChange={(e) => {
+                          const nextCat = e.target.value as ProductCategory;
+                          setForm((p) => ({
+                            ...p,
+                            category: nextCat,
+                            isTodaysSpecial: nextCat === "fresh-catch" ? true : p.isTodaysSpecial,
+                          }));
+                        }}
                         className="input-control"
                       >
                         {USERPAGE_CATEGORIES.map((c) => (

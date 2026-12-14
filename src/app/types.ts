@@ -1,12 +1,17 @@
 // ===== Types aligned with Customer Portal (userpage) =====
 
-export type ProductCategory =
+export type CanonicalCategoryId =
+  | 'fresh-catch'
+  | 'sea-fish'
   | 'crabs'
   | 'prawns'
+  | 'dry-fish';
+
+export type ProductCategory =
+  | CanonicalCategoryId
   | 'marine-fish'
   | 'freshwater-fish'
   | 'fillets-steaks'
-  | 'dry-fish'
   | 'lobsters'
   | 'fish'
   | 'special';
@@ -26,35 +31,33 @@ export interface ProductRecipe {
   steps: ProductRecipeStep[];
 }
 
-export const USERPAGE_CATEGORIES: { id: Exclude<ProductCategory, 'fish' | 'special'>; label: string }[] = [
+export const USERPAGE_CATEGORIES: { id: CanonicalCategoryId; label: string }[] = [
+  { id: 'fresh-catch', label: 'Fresh Catch' },
+  { id: 'sea-fish', label: 'Sea Fish' },
   { id: 'crabs', label: 'Crabs' },
   { id: 'prawns', label: 'Prawns' },
-  { id: 'marine-fish', label: 'Marine Fish' },
-  { id: 'freshwater-fish', label: 'Freshwater Fish' },
-  { id: 'fillets-steaks', label: 'Fillets & Steaks' },
   { id: 'dry-fish', label: 'Dry Fish' },
-  { id: 'lobsters', label: 'Lobsters' },
 ];
 
-export function normalizeCategoryId(cat?: string): Exclude<ProductCategory, 'fish' | 'special'> {
+export function normalizeCategoryId(cat?: string): CanonicalCategoryId {
   switch (cat) {
+    case 'fresh-catch':
+      return 'fresh-catch';
     case 'crabs':
       return 'crabs';
     case 'prawns':
       return 'prawns';
-    case 'freshwater-fish':
-      return 'freshwater-fish';
-    case 'fillets-steaks':
-    case 'special':
-      return 'fillets-steaks';
     case 'dry-fish':
       return 'dry-fish';
-    case 'lobsters':
-      return 'lobsters';
+    case 'sea-fish':
     case 'marine-fish':
+    case 'freshwater-fish':
+    case 'fillets-steaks':
+    case 'lobsters':
     case 'fish':
+    case 'special':
     default:
-      return 'marine-fish';
+      return 'sea-fish';
   }
 }
 
